@@ -1,7 +1,7 @@
 """Cut a streamed LLM reply into speakable phrases for TTS."""
 
 import re
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterable
 
 # A clause ends at । . , ? ! only when whitespace follows, so "354.50" or "3.5kg" never split,
 # and never at the dot of "Rs." so an amount stays in one phrase for speech cleanup.
@@ -46,7 +46,7 @@ def _speakable(s: str) -> bool:
     return any(c.isalnum() for c in s)
 
 
-async def phrases(tokens: AsyncIterable[str], **limits: int) -> AsyncIterator[str]:
+async def phrases(tokens: AsyncIterable[str], **limits: int) -> AsyncGenerator[str]:
     chunker = PhraseChunker(**limits)
     async for t in tokens:
         for p in chunker.feed(t):

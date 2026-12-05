@@ -1,7 +1,7 @@
 """Groq chat completions (OpenAI-compatible) behind the LlmProvider interface."""
 
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import Any, cast
 
 from groq import AsyncGroq, BadRequestError, omit
@@ -24,7 +24,7 @@ class GroqProvider:
 
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
-    ) -> AsyncIterator[str]:
+    ) -> AsyncGenerator[str]:
         messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
         messages += [{"role": t["role"], "content": t["content"]} for t in history]
         defs = [_function(d) for d in tools.definitions] if tools else None

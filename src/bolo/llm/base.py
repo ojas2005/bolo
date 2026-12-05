@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import Any, Literal, Protocol, TypedDict
 
 
@@ -63,4 +63,4 @@ class LlmProvider(Protocol):
 
     def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
-    ) -> AsyncIterator[str]: ...
+    ) -> AsyncGenerator[str]: ...

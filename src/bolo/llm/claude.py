@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import Any, Literal, cast
 
 from anthropic import AsyncAnthropic, omit
@@ -42,7 +42,7 @@ class ClaudeProvider:
 
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
-    ) -> AsyncIterator[str]:
+    ) -> AsyncGenerator[str]:
         messages: list[BetaMessageParam] = [_to_param(t) for t in history]
         defs = cast(list[BetaToolUnionParam], tools.definitions) if tools else []
         rounds = bad_json = 0
