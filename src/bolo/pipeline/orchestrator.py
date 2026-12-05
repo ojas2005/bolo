@@ -25,6 +25,7 @@ from bolo.observability.trace import TurnTrace
 from bolo.pipeline.fillers import FillerCache
 from bolo.pipeline.stages import AudioOut, SttStream, TraceSink, Tts, Vad
 from bolo.turns.backchannel import is_backchannel, should_interrupt
+from bolo.turns.end_of_turn import HinglishTurnDetector, TurnDetector
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ PHRASE_QUEUE = 4  # phrases waiting for TTS
 AUDIO_QUEUE = 25  # TTS chunks waiting for playout (~0.5 s of 20 ms chunks)
 TURN_QUEUE = 4  # caller turns waiting while the agent is still replying
 FRAME_MS = 20
+_DEFAULT_TURN_DETECTOR = HinglishTurnDetector()
 
 
 class _ConfirmedTools:
@@ -85,6 +87,9 @@ class Conversation:
         fillers: FillerCache | None = None,
         filler_after: float = 0.3,  # Roughly LLM 150 + TTS 100 + playout 20 ms.
         preempt_after: float | None = 0.1,
+        turn_detector: TurnDetector | None = _DEFAULT_TURN_DETECTOR,
+        end_threshold: float = 0.5,
+        incomplete_wait: float = 0.8,
     ) -> None:
         self.call_id = call_id
         self.system = system
@@ -96,6 +101,9 @@ class Conversation:
         self.fillers, self.filler_after = fillers, filler_after
         self._previous_filler = False
         self.preempt_after = preempt_after
+        self.turn_detector = turn_detector
+        self.end_threshold, self.incomplete_wait = end_threshold, incomplete_wait
+        self._end_task: asyncio.Task[None] | None = None
         self._preempt: _Preempt | None = None
         self._input_closed = False
         self.history: list[ChatTurn] = []
@@ -126,8 +134,13 @@ class Conversation:
                 await self._cancel_preempt()
                 await self.stt.close()
                 await listener
+                if self._end_task:
+                    await self._end_task
                 await self._turns.put(None)
         finally:
+            if self._end_task:
+                self._end_task.cancel()
+                await asyncio.gather(self._end_task, return_exceptions=True)
             await self._cancel_preempt()
         if self._background:
             await asyncio.gather(*self._background, return_exceptions=True)
@@ -139,6 +152,7 @@ class Conversation:
             event = self.vad.push(frame)
             if event == "speech_start":
                 self._speaking, self._heard_speech_end = True, False
+                self._cancel_end_turn()
                 await self._cancel_preempt()
                 self._speech_frames = 0
                 if self._trace is None:
@@ -173,6 +187,7 @@ class Conversation:
 
     async def _listen(self) -> None:
         async for t in self.stt.results():
+            self._cancel_end_turn()
             if not t.final:
                 self._interim = t.text
                 await self._schedule_preempt()
@@ -196,8 +211,10 @@ class Conversation:
 
     async def _schedule_preempt(self) -> None:
         text = " ".join([*self._finals, self._interim]).strip()
-        if self._preempt and self._preempt.text == text:
-            return  # repeated interim results do not restart the stability timer
+        if self._preempt and _normalized(self._preempt.text) == _normalized(text):
+            # Same words (a repeated interim, or a final that only adds case/punctuation)
+            # keep the running preemption instead of discarding it.
+            return
         await self._cancel_preempt()
         if (
             self.preempt_after is None
@@ -217,6 +234,8 @@ class Conversation:
     async def _preemptive(self, preempt: _Preempt) -> None:
         assert self.preempt_after is not None
         await asyncio.sleep(self.preempt_after)
+        if not await self._turn_complete(preempt.text):
+            return
         preempt.started = True
         tools = _ConfirmedTools(self.tools, preempt.confirmed) if self.tools else None
         history = [*preempt.history, ChatTurn(role="user", content=preempt.text)]
@@ -241,14 +260,41 @@ class Conversation:
             yield token
 
     def _end_turn_if_ready(self) -> None:
-        # shortcut: VAD silence plus a settled final transcript ends the turn. BL-14 adds the
-        # turn-detection model so a mid-sentence pause ("do packet... aur atta") doesn't.
+        self._cancel_end_turn()
         if self._speaking or not self._heard_speech_end or self._interim or not self._finals:
             return
         if self._agent_busy() and is_backchannel(" ".join(self._finals)):
             # "haan", "achha" while the agent talks: listening noises, not a turn.
             self._finals, self._trace = [], None
             return
+        if self.turn_detector is None:
+            self._finish_turn()
+        else:
+            self._end_task = asyncio.create_task(self._decide_end_turn())
+
+    def _cancel_end_turn(self) -> None:
+        if self._end_task:
+            self._end_task.cancel()
+            self._end_task = None
+
+    async def _turn_complete(self, text: str) -> bool:
+        if self.turn_detector is None:
+            return True
+        try:
+            probability = await self.turn_detector.end_probability(list(self.history), text)
+            return probability >= self.end_threshold
+        except Exception:
+            log.exception("call %s: turn detector failed; treating turn as complete", self.call_id)
+            return True
+
+    async def _decide_end_turn(self) -> None:
+        if not await self._turn_complete(" ".join(self._finals)):
+            # Count continued silence from VAD's speech_end, including STT/model latency.
+            remaining = self.incomplete_wait - (time.monotonic() - self._speech_end_at)
+            await asyncio.sleep(max(0, remaining))
+        self._finish_turn()
+
+    def _finish_turn(self) -> None:
         trace = self._trace or TurnTrace(self.call_id, self._turn_no)
         trace.mark("speech_end", at=self._speech_end_at)
         trace.mark("stt_final", at=self._final_at)
