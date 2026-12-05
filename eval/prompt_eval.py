@@ -11,28 +11,18 @@ BOLO_LLM_API_KEY or the Anthropic SDK's own credential lookup.
 """
 
 import asyncio
-import os
 import statistics
 import sys
+from pathlib import Path
 
-import httpx
-import psycopg
-from anthropic import AsyncAnthropic
-from groq import AsyncGroq
-
-from bolo.config import Settings
-from bolo.dialogue.order import CallState, OrderSession
-from bolo.dialogue.prompt import greeting, system_prompt
+from bolo.dialogue.order import CallState
 from bolo.dialogue.speech import amount_issues
-from bolo.dialogue.tools import HttpShopClient, OrderTools
-from bolo.llm import ChatTurn, LlmProvider
-from bolo.llm.claude import ClaudeProvider
-from bolo.llm.groq import GroqProvider
-from bolo.shop.app import create_app
-from bolo.shop.db import drop_all
 
-SHOP = "Sharma Kirana Store"
-TOKEN = "eval-token"
+# Support both `python eval/prompt_eval.py` and `python -m eval.prompt_eval`.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from eval.common import eval_backend, run_call  # noqa: E402
 
 # (caller lines, expected final cart as {(name, size): qty}, or "handoff")
 SCRIPTS: list[tuple[list[str], dict[tuple[str, str], int] | str]] = [
@@ -93,61 +83,17 @@ SCRIPTS: list[tuple[list[str], dict[tuple[str, str], int] | str]] = [
 ]
 
 
-async def run_call(
-    llm: LlmProvider, shop: HttpShopClient, lines: list[str]
-) -> tuple[list[str], OrderSession]:
-    session = OrderSession("+919876543210")
-    tools = OrderTools(session, shop)
-    # The pipeline plays the greeting itself; the model sees it as its own first turn.
-    history: list[ChatTurn] = [
-        {"role": "user", "content": "(call connected)"},
-        {"role": "assistant", "content": greeting(SHOP)},
-    ]
-    replies: list[str] = []
-    for line in lines:
-        session.caller_turn()
-        history.append({"role": "user", "content": f"{tools.state_note()}\n{line}"})
-        reply = "".join([t async for t in llm.stream(system_prompt(SHOP), history, tools)])
-        history.append({"role": "assistant", "content": reply or "..."})
-        replies.append(reply)
-        print(f"  caller: {line}\n  agent:  {reply}")
-        if session.state in (CallState.CONFIRMED, CallState.HANDOFF):
-            break
-    return replies, session
-
-
 async def main() -> int:
-    settings = Settings()
-    url = os.environ.get("BOLO_EVAL_DATABASE_URL")
-    if not url or url == settings.database_url:
-        print("Set BOLO_EVAL_DATABASE_URL to a throwaway database (it is wiped each run).")
-        return 2
-    async with await psycopg.AsyncConnection.connect(url, autocommit=True) as c:
-        await drop_all(c)
-    llm: LlmProvider
-    if settings.groq_api_key:
-        # Not the voice client: the free tier's tokens-per-minute cap means waiting out 429s
-        # (the SDK honours retry-after) is expected here, and a stuck call costs nothing.
-        groq_key = settings.groq_api_key.get_secret_value()
-        llm = GroqProvider(
-            AsyncGroq(api_key=groq_key, max_retries=12, timeout=60), settings.groq_model
-        )
-        print(f"LLM: Groq {settings.groq_model}")
-    else:
-        key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
-        llm = ClaudeProvider(client=AsyncAnthropic(api_key=key) if key else None)
-        print("LLM: Claude claude-opus-5-5")
-    app = create_app(url, api_token=TOKEN)
     words: list[int] = []
     issues: list[str] = []
     passed = 0
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://shop") as http:
-            shop = HttpShopClient("http://shop", TOKEN, client=http)
+    try:
+        async with eval_backend() as (llm, shop):
             for n, (lines, expected) in enumerate(SCRIPTS, 1):
                 print(f"\nCall {n}")
-                replies, s = await run_call(llm, shop, lines)
+                result = await run_call(llm, shop, lines)
+                replies = [t["content"] for t in result.transcript[2:] if t["role"] == "assistant"]
+                s = result.session
                 words += [len(r.split()) for r in replies if r]
                 issues += [i for r in replies for i in amount_issues(r)]
                 if expected == "handoff":
@@ -157,6 +103,9 @@ async def main() -> int:
                     ok = s.state is CallState.CONFIRMED and cart == expected
                 passed += ok
                 print(f"  -> {'PASS' if ok else 'FAIL'} (state {s.state})")
+    except ValueError as e:
+        print(e)
+        return 2
     avg = statistics.mean(words)
     print(f"\nreplies: {len(words)}  avg words: {avg:.1f}  median: {statistics.median(words)}")
     print(f"amounts not spoken as rupees: {issues or 'none'}")
