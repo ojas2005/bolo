@@ -36,7 +36,7 @@ class FakeStt:
         if frame == b"S":
             self.speech, self.silence = self.speech + 1, 0
             if self.speech == 2:
-                await self.q.put(Transcript(self.utterances[0][:6], final=False))
+                await self.q.put(Transcript(self.utterances[0], final=False))
         elif self.speech:
             self.silence += 1
             if self.silence == 2:
@@ -89,11 +89,15 @@ class FakeOut:
         self.tts, self.delay = tts, delay
         self.played: list[tuple[float, bytes]] = []
         self.max_ahead = 0  # chunks TTS has produced that haven't reached playout yet
+        self.cleared_at: list[float] = []
 
     async def play(self, chunk: bytes) -> None:
         self.played.append((time.perf_counter(), chunk))
         self.max_ahead = max(self.max_ahead, self.tts.made - len(self.played))
         await asyncio.sleep(self.delay)
+
+    async def clear(self) -> None:
+        self.cleared_at.append(time.perf_counter())
 
 
 class Sink:
