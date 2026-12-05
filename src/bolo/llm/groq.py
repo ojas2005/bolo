@@ -4,9 +4,17 @@ import json
 from collections.abc import AsyncGenerator, Sequence
 from typing import Any, cast
 
-from groq import AsyncGroq, BadRequestError, omit
+import httpx
+from groq import AsyncGroq, BadRequestError, DefaultAsyncHttpxClient, omit
 
-from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, QuestionGate, ToolLoopError, ToolRunner
+from bolo.llm.base import (
+    KEEPALIVE_S,
+    MAX_TOOL_ROUNDS,
+    ChatTurn,
+    QuestionGate,
+    ToolLoopError,
+    ToolRunner,
+)
 
 MAX_TOOL_FORMAT_RETRIES = 2
 
@@ -20,7 +28,14 @@ class GroqProvider:
     @classmethod
     def from_key(cls, api_key: str, model: str) -> "GroqProvider":
         # The SDK default (60 s timeout, 2 retries) means minutes of silence on a stuck call.
-        return cls(AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1), model)
+        limits = httpx.Limits(
+            max_connections=100, max_keepalive_connections=20, keepalive_expiry=KEEPALIVE_S
+        )
+        http = DefaultAsyncHttpxClient(limits=limits)
+        return cls(AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1, http_client=http), model)
+
+    async def warm(self) -> None:
+        await self._client.models.list()  # free; leaves a TLS connection in the pool
 
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None

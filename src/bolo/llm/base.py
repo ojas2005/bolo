@@ -12,6 +12,8 @@ class LlmRefusal(Exception):
 
 
 MAX_TOOL_ROUNDS = 6  # a turn needing more than this is a loop, not an order
+# Turns are seconds apart; httpx's 5 s default would redo the TLS handshake on most turns.
+KEEPALIVE_S = 120.0
 
 
 class ToolLoopError(Exception):
@@ -64,3 +66,7 @@ class LlmProvider(Protocol):
     def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
     ) -> AsyncGenerator[str]: ...
+
+    async def warm(self) -> None:
+        """Open the provider connection before the call is answered, with a free request."""
+        ...

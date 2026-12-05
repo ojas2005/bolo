@@ -1,7 +1,8 @@
 from collections.abc import AsyncGenerator, Sequence
 from typing import Any, Literal, cast
 
-from anthropic import AsyncAnthropic, omit
+import httpx2
+from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient, omit
 from anthropic.types.beta import (
     BetaAssistantMessageParam,
     BetaMessage,
@@ -12,6 +13,7 @@ from anthropic.types.beta import (
 )
 
 from bolo.llm.base import (
+    KEEPALIVE_S,
     MAX_TOOL_ROUNDS,
     ChatTurn,
     LlmRefusal,
@@ -35,10 +37,21 @@ class ClaudeProvider:
         effort: Literal["low", "medium", "high"] = "low",  # short spoken replies: latency first
         max_tokens: int = 1024,  # spoken replies are a sentence or two
     ) -> None:
-        self._client = client or AsyncAnthropic()
+        self._client = client or AsyncAnthropic(
+            http_client=DefaultAsyncHttpxClient(
+                limits=httpx2.Limits(
+                    max_connections=1000,
+                    max_keepalive_connections=100,
+                    keepalive_expiry=KEEPALIVE_S,
+                )
+            )
+        )
         self._model = model
         self._effort = effort
         self._max_tokens = max_tokens
+
+    async def warm(self) -> None:
+        await self._client.models.list(limit=1)  # free; leaves a TLS connection in the pool
 
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None

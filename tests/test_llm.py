@@ -8,6 +8,9 @@ from bolo.llm import ChatTurn, LlmProvider, ToolRunner
 class FakeProvider:
     """Emits a token every 10 ms forever and records when its stream is closed."""
 
+    async def warm(self) -> None:
+        pass
+
     def __init__(self) -> None:
         self.closed_at: float | None = None
 
