@@ -145,6 +145,13 @@ class OrderSession:
         if not self.cart:
             raise ToolError("empty_cart", "The cart is empty; there is nothing to confirm.")
         if self.state is not CallState.FULFILMENT:
+            if self.state is CallState.READ_BACK and self._caller_turns > self._read_back_turn:
+                # Seen live: the caller said "haan" but the model never recorded it.
+                raise ToolError(
+                    "read_back_not_accepted",
+                    "The caller replied to the read-back. If they agreed, call "
+                    "accept_read_back and then confirm_order; don't read it back again.",
+                )
             raise ToolError(
                 "read_back_required",
                 "Read the full order and total back and get the caller's agreement first.",
