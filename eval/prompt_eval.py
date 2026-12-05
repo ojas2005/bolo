@@ -29,6 +29,7 @@ from bolo.llm import ChatTurn, LlmProvider
 from bolo.llm.claude import ClaudeProvider
 from bolo.llm.groq import GroqProvider
 from bolo.shop.app import create_app
+from bolo.shop.db import drop_all
 
 SHOP = "Sharma Kirana Store"
 TOKEN = "eval-token"
@@ -122,7 +123,7 @@ async def main() -> int:
         print("Set BOLO_EVAL_DATABASE_URL to a throwaway database (it is wiped each run).")
         return 2
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as c:
-        await c.execute("drop table if exists order_items, orders, customers, products cascade")
+        await drop_all(c)
     llm: LlmProvider
     if settings.groq_api_key:
         # Not the voice client: the free tier's tokens-per-minute cap means waiting out 429s

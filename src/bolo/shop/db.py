@@ -24,3 +24,10 @@ async def init_db(conn: AsyncConnection[dict[str, Any]]) -> None:
                 items,
             )
     await conn.commit()
+
+
+async def drop_all(conn: AsyncConnection[Any]) -> None:
+    """Drops every shop table, deleting all data. For tests and the eval only."""
+    await conn.execute(
+        "drop table if exists calls, turn_traces, order_items, orders, customers, products cascade"
+    )

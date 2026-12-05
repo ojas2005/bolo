@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import re
@@ -16,12 +17,13 @@ from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from bolo.config import Settings
 from bolo.observability.trace import Stage, summarize
 from bolo.shop.db import init_db
 from bolo.shop.events import OrderEvents
+from bolo.shop.retention import retention_loop
 from bolo.shop.search import parse, quantity_in_base, size_in_base
 
 OrderStatus = Literal["confirmed", "packed", "delivered", "cancelled"]
@@ -110,6 +112,28 @@ class TraceIn(BaseModel):
     ]
 
 
+class TranscriptTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class CallIn(BaseModel):
+    call_id: str = Field(min_length=1, max_length=64)
+    started_at: datetime
+    ended_at: datetime
+    notice_played: bool
+    order_id: int | None = None
+    transcript: list[TranscriptTurn] = Field(max_length=400)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "CallIn":
+        if self.started_at.tzinfo is None or self.ended_at.tzinfo is None:
+            raise ValueError("timestamps need a timezone")
+        if self.ended_at < self.started_at:
+            raise ValueError("ended_at is before started_at")
+        return self
+
+
 class SpanSummary(BaseModel):
     span: str
     budget_ms: int | None
@@ -143,7 +167,9 @@ class Order(BaseModel):
     items: list[OrderItem]
 
 
-def create_app(database_url: str | None = None, api_token: str | None = None) -> FastAPI:
+def create_app(
+    database_url: str | None = None, api_token: str | None = None, retention_every: float = 3600
+) -> FastAPI:
     settings = Settings()
     token = api_token or (
         settings.shop_api_token.get_secret_value() if settings.shop_api_token else None
@@ -182,7 +208,12 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             async with pool.connection() as conn:
                 await init_db(conn)
             app.state.pool = pool
-            yield
+            retention = asyncio.create_task(retention_loop(pool, retention_every))
+            try:
+                yield
+            finally:
+                retention.cancel()
+                await asyncio.gather(retention, return_exceptions=True)
 
     app = FastAPI(title="Bolo shop", lifespan=lifespan)
     api = APIRouter(dependencies=[Depends(require_token)])
@@ -338,6 +369,21 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             " values (%s, %s, %s, %s)",
             (body.call_id, body.turn_no, body.interrupted, Jsonb(body.marks)),
         )
+
+    @api.post("/calls", status_code=204)
+    async def record_call(db: Conn, body: CallIn) -> None:
+        """The agent saves a finished call. Re-sending the same call_id replaces it."""
+        await db.execute(
+            "insert into calls (id, started_at, ended_at, notice_played, order_id, transcript)"
+            " values (%s, %s, %s, %s, %s, %s)"
+            " on conflict (id) do update set started_at = excluded.started_at,"
+            " ended_at = excluded.ended_at, notice_played = excluded.notice_played,"
+            " order_id = excluded.order_id, transcript = excluded.transcript",
+            (
+                body.call_id, body.started_at, body.ended_at, body.notice_played,
+                body.order_id, Jsonb([t.model_dump() for t in body.transcript]),
+            ),
+        )  # fmt: skip
 
     @api.get("/latency")
     async def latency(
