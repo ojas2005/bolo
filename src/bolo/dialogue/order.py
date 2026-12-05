@@ -74,6 +74,7 @@ class OrderSession:
     fulfilment: Fulfilment | None = None
     order_id: int | None = None
     handoff_reason: str | None = None
+    _confirming: bool = field(default=False, repr=False)
 
     @property
     def total_paise(self) -> int:
@@ -127,6 +128,8 @@ class OrderSession:
         """Create the order through `place` (the shop backend); state moves only on success."""
         if self.state in _FINAL:
             raise ToolError("call_closed", f"The call is already {self.state}.")
+        if self._confirming:
+            raise ToolError("confirm_in_progress", "The order is being placed; wait for it.")
         if not self.cart:
             raise ToolError("empty_cart", "The cart is empty; there is nothing to confirm.")
         if self.state is not CallState.FULFILMENT:
@@ -142,7 +145,12 @@ class OrderSession:
             fulfilment=self.fulfilment,
             total_paise=self.total_paise,
         )
-        self.order_id = await place(draft)
+        # Parallel tool calls could run during the await: lock out edits and a second confirm.
+        self._confirming = True
+        try:
+            self.order_id = await place(draft)
+        finally:
+            self._confirming = False
         self.state = CallState.CONFIRMED
         return self.order_id
 
@@ -160,6 +168,8 @@ class OrderSession:
     # --- helpers ------------------------------------------------------------------------------
 
     def _editing(self) -> None:
+        if self._confirming:
+            raise ToolError("confirm_in_progress", "The order is being placed; it can't change.")
         if self.state not in _EDITABLE:
             raise ToolError("call_closed", f"The order can't change: the call is {self.state}.")
 

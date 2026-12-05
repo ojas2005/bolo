@@ -154,3 +154,32 @@ def test_every_refusal_carries_a_hint_for_the_llm() -> None:
     with pytest.raises(ToolError) as e:
         s.accept_read_back()
     assert e.value.hint and "start_read_back" in e.value.hint
+
+
+async def test_parallel_calls_during_confirm_are_refused() -> None:
+    import asyncio
+
+    s = OrderSession("+919876543210")
+    s.add_item(TAAZA, 1)
+    s.start_read_back()
+    s.accept_read_back()
+    s.set_fulfilment(DELIVERY)
+    release = asyncio.Event()
+    placed: list[OrderDraft] = []
+
+    async def slow_place(draft: OrderDraft) -> int:
+        placed.append(draft)
+        await release.wait()
+        return 1042
+
+    first = asyncio.create_task(s.confirm(slow_place))
+    await asyncio.sleep(0)
+    with pytest.raises(ToolError) as e:
+        await s.confirm(slow_place)
+    assert code(e) == "confirm_in_progress"
+    with pytest.raises(ToolError) as e:
+        s.update_item(TAAZA.id, 5)
+    assert code(e) == "confirm_in_progress"
+    release.set()
+    assert await first == 1042
+    assert len(placed) == 1 and s.cart[TAAZA.id].qty == 1
