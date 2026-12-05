@@ -17,6 +17,11 @@ class GroqProvider:
         self._model = model
         self._max_tokens = max_tokens
 
+    @classmethod
+    def from_key(cls, api_key: str, model: str) -> "GroqProvider":
+        # The SDK default (60 s timeout, 2 retries) means minutes of silence on a stuck call.
+        return cls(AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1), model)
+
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
     ) -> AsyncIterator[str]:

@@ -153,3 +153,8 @@ async def test_runaway_tool_loop_stops() -> None:
     with pytest.raises(ToolLoopError):
         async for _ in _provider([body], []).stream("s", HISTORY, Tools()):
             pass
+
+
+def test_from_key_uses_voice_friendly_limits() -> None:
+    p = GroqProvider.from_key("test", "m")
+    assert p._client.timeout == 10.0 and p._client.max_retries == 1
