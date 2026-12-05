@@ -42,3 +42,12 @@ def test_summary_percentiles_and_budgets() -> None:
         "span": "end_of_turn", "budget_ms": 150, "n": 0, "p50": None, "p90": None,
     }  # fmt: skip
     assert [row["span"] for row in summarize([])] == [name for name, *_ in SPANS]
+
+
+def test_llm_spans_start_when_both_the_turn_and_the_final_are_in() -> None:
+    # The final transcript lands before the end-of-turn decision: that wait is not the LLM's.
+    marks = {"speech_end": 0, "stt_final": 10, "end_of_turn": 136, "llm_first_token": 288,
+             "first_phrase": 308, "tts_first_audio": 408, "playout_start": 408}  # fmt: skip
+    got = spans(marks)
+    assert got["llm_first_token"] == 152 and got["llm_first_phrase"] == 172
+    assert got["final_transcript"] == 0 and got["voice_to_voice"] == 408
