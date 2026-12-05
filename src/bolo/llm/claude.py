@@ -1,14 +1,28 @@
 from collections.abc import AsyncIterator, Sequence
-from typing import Literal
+from typing import Any, Literal, cast
 
-from anthropic import AsyncAnthropic
-from anthropic.types.beta import BetaAssistantMessageParam, BetaUserMessageParam
+from anthropic import AsyncAnthropic, omit
+from anthropic.types.beta import (
+    BetaAssistantMessageParam,
+    BetaMessage,
+    BetaMessageParam,
+    BetaToolResultBlockParam,
+    BetaToolUnionParam,
+    BetaUserMessageParam,
+)
 
-from bolo.llm.base import ChatTurn, LlmRefusal
+from bolo.llm.base import ChatTurn, LlmRefusal, ToolRunner
+
+MAX_TOOL_ROUNDS = 6  # a turn needing more than this is a loop, not an order
+MAX_BAD_JSON_RETRIES = 2
+
+
+class ToolLoopError(Exception):
+    """The model kept calling tools without finishing the reply."""
 
 
 class ClaudeProvider:
-    """Claude over the Messages streaming API."""
+    """Claude over the Messages streaming API, with an optional tool loop."""
 
     def __init__(
         self,
@@ -22,21 +36,66 @@ class ClaudeProvider:
         self._effort = effort
         self._max_tokens = max_tokens
 
-    async def stream(self, system: str, history: Sequence[ChatTurn]) -> AsyncIterator[str]:
-        async with self._client.beta.messages.stream(
-            model=self._model,
-            max_tokens=self._max_tokens,
-            system=system,
-            messages=[_to_param(t) for t in history],
-            output_config={"effort": self._effort},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        ) as s:
-            async for text in s.text_stream:
-                yield text
-            final = await s.get_final_message()
-        if final.stop_reason == "refusal":
-            raise LlmRefusal(final.stop_details.category if final.stop_details else None)
+    async def stream(
+        self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
+    ) -> AsyncIterator[str]:
+        messages: list[BetaMessageParam] = [_to_param(t) for t in history]
+        defs = cast(list[BetaToolUnionParam], tools.definitions) if tools else []
+        rounds = bad_json = 0
+        while True:
+            spoke = False
+            try:
+                async with self._client.beta.messages.stream(
+                    model=self._model,
+                    max_tokens=self._max_tokens,
+                    system=system,
+                    messages=messages,
+                    output_config={"effort": self._effort},
+                    betas=["server-side-fallback-2026-07-01"],
+                    fallbacks="default",
+                    tools=defs or omit,
+                ) as s:
+                    async for text in s.text_stream:
+                        spoke = True
+                        yield text
+                    final = await s.get_final_message()
+            except ValueError:
+                # Tool input JSON the SDK could not parse at all (eager input streaming).
+                # No tool_use id to answer, so re-issue the turn, a bounded number of times,
+                # but never after this round already spoke: the caller would hear it twice.
+                bad_json += 1
+                if spoke or bad_json > MAX_BAD_JSON_RETRIES:
+                    raise
+                continue
+            bad_json = 0
+            if final.stop_reason == "refusal":
+                raise LlmRefusal(final.stop_details.category if final.stop_details else None)
+            calls = [b for b in final.content if b.type == "tool_use"]
+            # max_tokens can cut a tool input short and it still parses: never run those.
+            if not tools or not calls or final.stop_reason != "tool_use":
+                return
+            rounds += 1
+            if rounds > MAX_TOOL_ROUNDS:
+                raise ToolLoopError(f"{rounds} tool rounds in one turn")
+            messages.append(_assistant(final))
+            results: list[BetaToolResultBlockParam] = []
+            for call in calls:  # in order: cart calls depend on each other
+                content, is_error = await tools.run(call.name, call.input)
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": call.id,
+                        "content": content,
+                        "is_error": is_error,
+                    }
+                )
+            # All results for one assistant turn go back in a single user message.
+            messages.append({"role": "user", "content": results})
+
+
+def _assistant(final: BetaMessage) -> BetaAssistantMessageParam:
+    # Pass the content back unchanged: thinking blocks must be replayed as they came.
+    return {"role": "assistant", "content": cast(Any, final.content)}
 
 
 def _to_param(t: ChatTurn) -> BetaUserMessageParam | BetaAssistantMessageParam:

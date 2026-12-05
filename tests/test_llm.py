@@ -2,7 +2,7 @@ import asyncio
 import time
 from collections.abc import AsyncIterator, Sequence
 
-from bolo.llm import ChatTurn, LlmProvider
+from bolo.llm import ChatTurn, LlmProvider, ToolRunner
 
 
 class FakeProvider:
@@ -11,7 +11,9 @@ class FakeProvider:
     def __init__(self) -> None:
         self.closed_at: float | None = None
 
-    async def stream(self, system: str, history: Sequence[ChatTurn]) -> AsyncIterator[str]:
+    async def stream(
+        self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
+    ) -> AsyncIterator[str]:
         try:
             while True:
                 await asyncio.sleep(0.01)
