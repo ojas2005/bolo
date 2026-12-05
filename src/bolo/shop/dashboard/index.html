@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="dark light">
     <meta name="description" content="Manage your kirana shop’s incoming, packed and completed Bolo orders.">
     <title>Bolo orders</title>
     <link rel="icon" href="data:,">
@@ -13,15 +13,25 @@
   <body>
     <a class="skip-link" href="#main">Skip to orders</a>
     <header class="header">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">b.</span><h1>Bolo orders</h1></div>
+      <div class="brand">
+        <h1><span class="wordmark">Bolo</span><span class="waveform" aria-hidden="true"><i></i><i></i><i></i></span> <span class="brand-context">orders</span></h1>
+      </div>
       <div id="shop-controls" class="header-controls" hidden>
         <span id="connection" class="connection" role="status">Connecting…</span>
         <button id="sound" type="button" aria-pressed="false">Sound off</button>
         <button id="logout" type="button">Sign out</button>
       </div>
     </header>
+    <div class="login-scene" aria-hidden="true"><div class="mesh"></div></div>
     <main id="main" tabindex="-1">
-      <p id="loading" class="loading" role="status">Loading your orders…</p>
+      <div id="loading" class="loading" role="status">
+        <p>Loading your orders…</p>
+        <div class="skeleton-board" aria-hidden="true">
+          <div class="skeleton-card"><span></span><span></span><span></span><span></span></div>
+          <div class="skeleton-card"><span></span><span></span><span></span><span></span></div>
+          <div class="skeleton-card"><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
       <section id="login" class="login" aria-labelledby="login-title" hidden>
         <p class="eyebrow">At your counter</p>
         <h2 id="login-title">Your shop. All orders.</h2>

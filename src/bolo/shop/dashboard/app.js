@@ -228,7 +228,13 @@ function card(order) {
   const article = node('article', `order ${order.status}`);
   article.id = `order-${order.id}`;
   article.setAttribute('aria-labelledby', `order-title-${order.id}`);
-  if (highlights.has(order.id)) article.classList.add('new-arrival');
+  if (highlights.has(order.id)) {
+    article.classList.add('new-arrival');
+    const border = node('span', 'arrival-border');
+    border.setAttribute('aria-hidden', 'true');
+    border.append(node('span'));
+    article.append(border);
+  }
   const top = node('div', 'order-top');
   const title = node('h3', '', `#${order.id}`);
   title.id = `order-title-${order.id}`;
@@ -274,7 +280,80 @@ function card(order) {
   return article;
 }
 
+// Presentation only: snapshot the visible geometry before the existing render.
+// Keep arrival timestamps on the DOM so ordinary updates do not restart the glow.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionTiming = { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)' };
+
+function captureBoardMotion() {
+  const cards = new Map([...document.querySelectorAll('.order')].map((element) => [
+    element.id, {
+      rect: element.getBoundingClientRect(),
+      opacity: getComputedStyle(element).opacity,
+      arrivedAt: element.dataset.arrivedAt,
+    },
+  ]));
+  const counts = new Map([...document.querySelectorAll('.count')]
+    .map((element) => [element.id, element.textContent]));
+  return { cards, counts };
+}
+
+function animateBoard({ cards, counts }) {
+  const now = performance.now();
+  // Read every final position before writing transforms (FLIP).
+  const positions = [...document.querySelectorAll('.order')].map((element) => ({
+    element, rect: element.getBoundingClientRect(), before: cards.get(element.id),
+  }));
+  for (const { element, rect, before } of positions) {
+    if (element.classList.contains('new-arrival')) {
+      const arrivedAt = before?.arrivedAt || String(now);
+      element.dataset.arrivedAt = arrivedAt;
+      element.style.setProperty('--arrival-delay', `${-Math.min(now - Number(arrivedAt), 3000)}ms`);
+    }
+    if (reducedMotion.matches) continue;
+    if (before) {
+      const x = before.rect.left - rect.left;
+      const y = before.rect.top - rect.top;
+      if (Math.abs(x) > .5 || Math.abs(y) > .5 || Number(before.opacity) < 1) {
+        element.style.zIndex = '2';
+        const animation = element.animate([
+          { transform: `translate(${x}px, ${y}px)`, opacity: before.opacity },
+          { transform: 'translate(0, 0)', opacity: 1 },
+        ], motionTiming);
+        const finish = () => element.style.removeProperty('z-index');
+        animation.addEventListener('finish', finish, { once: true });
+        animation.addEventListener('cancel', finish, { once: true });
+      }
+    } else if (element.classList.contains('new-arrival')) {
+      element.animate([
+        { transform: 'translateY(16px)', opacity: 0 },
+        { transform: 'translateY(0)', opacity: 1 },
+      ], motionTiming);
+    }
+  }
+  if (!reducedMotion.matches) {
+    for (const element of document.querySelectorAll('.count')) {
+      if (counts.get(element.id) !== element.textContent) {
+        element.getAnimations().forEach((animation) => animation.cancel());
+        element.animate([
+          { transform: 'translateY(6px)', opacity: .4 },
+          { transform: 'translateY(0)', opacity: 1 },
+        ], { ...motionTiming, duration: 220 });
+      }
+    }
+  }
+}
+
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) {
+    document.querySelectorAll('.order, .count').forEach((element) => {
+      element.getAnimations().forEach((animation) => animation.cancel());
+    });
+  }
+});
+
 function render() {
+  const motion = captureBoardMotion();
   const focused = document.activeElement;
   const focusKey = focused?.dataset.focus;
   const focusOrder = focused?.closest('.order')?.id;
@@ -300,6 +379,7 @@ function render() {
       .find((element) => element.dataset.focus === focusKey && !element.disabled);
     (target || $(focusOrder)?.querySelector('h3') || $('new-title')).focus({ preventScroll: true });
   }
+  animateBoard(motion);
 }
 
 async function changeStatus(order, status) {
