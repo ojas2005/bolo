@@ -13,6 +13,8 @@ FAIL = object()
 class ScriptedVad:
     """b"S" frames are speech, anything else silence."""
 
+    event_lag_ms = 0.0
+
     def __init__(self) -> None:
         self.speaking = False
 
@@ -234,3 +236,16 @@ async def test_cancelling_a_reply_closes_the_llm_stream_at_once() -> None:
     call.cancel()  # hang-up or barge-in mid-reply
     await asyncio.gather(call, return_exceptions=True)
     assert ClosingLlm.closed, "the provider stream must close now, not at garbage collection"
+
+
+async def test_trace_speech_end_counts_from_when_the_caller_really_stopped() -> None:
+    class LaggyVad(ScriptedVad):
+        event_lag_ms = 200.0  # e.g. Silero's minimum silence before it reports speech_end
+
+    tts, sink = FakeTts(), Sink()
+    convo = conversation(FakeLlm(["Haan ji."], token_delay=0), FakeStt(["bas"]), tts,
+                         FakeOut(tts), sink=sink)  # fmt: skip
+    convo.vad = LaggyVad()
+    await convo.run(frames("SSS..."))
+    marks = sink.traces[0].marks_ms()
+    assert marks["end_of_turn"] >= 200  # end of turn is measured from the backdated speech end

@@ -4,7 +4,8 @@ The pipeline sends 20 ms frames (16 kHz mono 16-bit PCM); Silero runs on 32 ms w
 512 samples plus the previous window's last 64 samples as context (without that context
 its speech probability collapses to ~0.03). Hysteresis turns probabilities into events:
 speech starts after `min_speech_ms` at or above `threshold`, and ends after
-`min_silence_ms` below `threshold - 0.15`.
+`min_silence_ms` below `threshold - 0.15`. `event_lag_ms` says how long before each event the
+change really happened, so latency traces count from when the caller actually stopped.
 
 Model: silero-vad 6.3 from PyPI (MIT, licence alongside in models/SILERO_LICENSE).
 """
@@ -35,7 +36,7 @@ def _session() -> ort.InferenceSession:
 
 class SileroVad:
     def __init__(
-        self, threshold: float = 0.5, min_speech_ms: float = 64, min_silence_ms: float = 200
+        self, threshold: float = 0.5, min_speech_ms: float = 64, min_silence_ms: float = 100
     ) -> None:
         if not 0 < threshold < 1:
             raise ValueError("threshold must be between 0 and 1")
@@ -48,6 +49,7 @@ class SileroVad:
         self._buffer = np.zeros(0, np.float32)
         self._sr = np.array(SAMPLE_RATE, np.int64)
         self.speaking = False
+        self.event_lag_ms = 0.0
         self._run = 0  # consecutive windows pointing at the other state
 
     def push(self, frame: bytes) -> VadEvent | None:
@@ -72,5 +74,7 @@ class SileroVad:
         self._run = self._run + 1 if flips else 0
         if self._run < (self._silence_needed if self.speaking else self._speech_needed):
             return None
+        # The change began `run` windows ago, plus audio buffered after the last window.
+        self.event_lag_ms = self._run * WINDOW_MS + len(self._buffer) * 1000 / SAMPLE_RATE
         self.speaking, self._run = not self.speaking, 0
         return "speech_start" if self.speaking else "speech_end"

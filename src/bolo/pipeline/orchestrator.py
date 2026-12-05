@@ -160,7 +160,7 @@ class Conversation:
                     self._trace = TurnTrace(self.call_id, self._turn_no)
             elif event == "speech_end":
                 self._speaking, self._heard_speech_end = False, True
-                self._speech_end_at = time.monotonic()
+                self._speech_end_at = time.monotonic() - self.vad.event_lag_ms / 1000
                 self._end_turn_if_ready()
                 await self._schedule_preempt()
             if self._speaking:
