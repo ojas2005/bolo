@@ -14,10 +14,12 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 from pydantic import AfterValidator, BaseModel, Field
 
 from bolo.config import Settings
+from bolo.observability.trace import Stage, summarize
 from bolo.shop.db import init_db
 from bolo.shop.events import OrderEvents
 from bolo.shop.search import parse, quantity_in_base, size_in_base
@@ -95,6 +97,28 @@ class StatusIn(BaseModel):
 
 class LoginIn(BaseModel):
     token: str = Field(max_length=200)
+
+
+class TraceIn(BaseModel):
+    call_id: str = Field(min_length=1, max_length=64)
+    turn_no: int = Field(ge=0, le=10_000)
+    interrupted: bool = False
+    # ms since speech_end; a few stages can start before it (preemptive generation).
+    marks: dict[Stage, Annotated[float, Field(ge=-60_000, le=600_000)]]
+
+
+class SpanSummary(BaseModel):
+    span: str
+    budget_ms: int | None
+    n: int
+    p50: float | None
+    p90: float | None
+
+
+class LatencySummary(BaseModel):
+    traces: int
+    interrupted: int
+    spans: list[SpanSummary]
 
 
 class OrderItem(BaseModel):
@@ -303,6 +327,29 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             await db.execute("update orders set status = %s where id = %s", (body.status, order_id))
         events.publish(order_id)
         return await _get_order(db, order_id)
+
+    @api.post("/traces", status_code=204)
+    async def record_trace(db: Conn, body: TraceIn) -> None:
+        await db.execute(
+            "insert into turn_traces (call_id, turn_no, interrupted, marks)"
+            " values (%s, %s, %s, %s)",
+            (body.call_id, body.turn_no, body.interrupted, Jsonb(body.marks)),
+        )
+
+    @api.get("/latency")
+    async def latency(
+        db: Conn, limit: Annotated[int, Query(ge=1, le=5000)] = 500
+    ) -> LatencySummary:
+        """p50/p90 per pipeline span over the most recent `limit` turns."""
+        cur = await db.execute(
+            "select interrupted, marks from turn_traces order by id desc limit %s", (limit,)
+        )
+        rows = await cur.fetchall()
+        return LatencySummary(
+            traces=len(rows),
+            interrupted=sum(r["interrupted"] for r in rows),
+            spans=[SpanSummary.model_validate(s) for s in summarize([r["marks"] for r in rows])],
+        )
 
     @api.get("/orders/{order_id}")
     async def get_order(db: Conn, order_id: int) -> Order:

@@ -41,3 +41,15 @@ create table if not exists order_items (
     price_paise integer not null,
     primary key (order_id, product_id)
 );
+
+-- One row per caller turn; marks are ms since the caller stopped speaking (BL-04).
+create table if not exists turn_traces (
+    id bigserial primary key,
+    call_id text not null,
+    turn_no integer not null,
+    interrupted boolean not null default false,
+    marks jsonb not null,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists turn_traces_created_at on turn_traces (created_at desc);
