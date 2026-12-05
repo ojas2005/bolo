@@ -20,6 +20,7 @@ from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
 from bolo.llm.chunker import phrases
 from bolo.observability.trace import TurnTrace
 from bolo.pipeline.stages import AudioOut, SttStream, TraceSink, Tts, Vad
+from bolo.turns.backchannel import is_backchannel, should_interrupt
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ FALLBACK = "Maaf kijiye, ek baar phir boliye?"
 PHRASE_QUEUE = 4  # phrases waiting for TTS
 AUDIO_QUEUE = 25  # TTS chunks waiting for playout (~0.5 s of 20 ms chunks)
 TURN_QUEUE = 4  # caller turns waiting while the agent is still replying
+FRAME_MS = 20
 
 
 class Conversation:
@@ -63,7 +65,11 @@ class Conversation:
         self._trace: TurnTrace | None = None
         self._speech_end_at = 0.0
         self._final_at = 0.0
+        self._speech_frames = 0
         self._background: set[asyncio.Task[None]] = set()
+        # The reply being spoken (or thought about), and its trace, for barge-in.
+        self._reply: asyncio.Task[None] | None = None
+        self._reply_trace: TurnTrace | None = None
 
     async def run(self, audio_in: AsyncIterator[bytes]) -> None:
         """Runs until the caller's audio ends (hang-up), then finishes the reply in progress."""
@@ -84,6 +90,7 @@ class Conversation:
             event = self.vad.push(frame)
             if event == "speech_start":
                 self._speaking, self._heard_speech_end = True, False
+                self._speech_frames = 0
                 if self._trace is None:
                     self._turn_no += 1
                     self._trace = TurnTrace(self.call_id, self._turn_no)
@@ -91,7 +98,23 @@ class Conversation:
                 self._speaking, self._heard_speech_end = False, True
                 self._speech_end_at = time.monotonic()
                 self._end_turn_if_ready()
+            if self._speaking:
+                self._speech_frames += 1
+                await self._barge_in_if_needed()
             await self.stt.send(frame)
+
+    def _agent_busy(self) -> bool:
+        return self._reply is not None and not self._reply.done()
+
+    async def _barge_in_if_needed(self) -> None:
+        # Measured in frames, not wall time: audio can arrive in bursts.
+        heard = self._interim or " ".join(self._finals)
+        if self._agent_busy() and should_interrupt(self._speech_frames * FRAME_MS, heard):
+            assert self._reply is not None
+            self._reply.cancel()
+            await self.audio_out.clear()
+            if self._reply_trace:
+                self._reply_trace.interrupted = True
 
     async def _listen(self) -> None:
         async for t in self.stt.results():
@@ -109,6 +132,10 @@ class Conversation:
         # turn-detection model so a mid-sentence pause ("do packet... aur atta") doesn't.
         if self._speaking or not self._heard_speech_end or self._interim or not self._finals:
             return
+        if self._agent_busy() and is_backchannel(" ".join(self._finals)):
+            # "haan", "achha" while the agent talks: listening noises, not a turn.
+            self._finals, self._trace = [], None
+            return
         trace = self._trace or TurnTrace(self.call_id, self._turn_no)
         trace.mark("speech_end", at=self._speech_end_at)
         trace.mark("stt_final", at=self._final_at)
@@ -123,20 +150,34 @@ class Conversation:
 
     async def _respond(self) -> None:
         if self.greeting:
-            await self._say(_once(self.greeting), TurnTrace(self.call_id, 0))
-            self.history.append({"role": "assistant", "content": self.greeting})
+            heard = await self._speak(_once(self.greeting), TurnTrace(self.call_id, 0))
+            self.history.append({"role": "assistant", "content": heard or self.greeting})
         while (turn := await self._turns.get()) is not None:
             text, trace = turn
             if self.on_caller_turn:
                 self.on_caller_turn()
             self.history.append({"role": "user", "content": text})
-            spoken = await self._say(self._think(trace), trace)
+            heard = await self._speak(self._think(trace), trace)
             # Models reject empty assistant turns; "..." keeps the history well-formed.
-            self.history.append({"role": "assistant", "content": spoken or "..."})
+            self.history.append({"role": "assistant", "content": heard or "..."})
             if self.sink:
                 task = asyncio.create_task(self.sink.record(trace))
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
+
+    async def _speak(self, tokens: AsyncGenerator[str], trace: TurnTrace) -> str:
+        """Speaks a reply as a cancellable task; returns only what reached the caller."""
+        heard: list[str] = []
+        self._reply_trace = trace
+        self._reply = asyncio.create_task(self._say(tokens, trace, heard))
+        try:
+            await self._reply
+        except asyncio.CancelledError:
+            if asyncio.current_task().cancelling():  # type: ignore[union-attr]
+                raise  # the call itself is ending, not a barge-in
+        finally:
+            self._reply = self._reply_trace = None
+        return " ".join(heard)
 
     async def _think(self, trace: TurnTrace) -> AsyncGenerator[str]:
         """LLM tokens for this turn; on any failure the caller hears the fallback line,
@@ -150,11 +191,11 @@ class Conversation:
             log.exception("call %s turn %s: LLM failed", self.call_id, trace.turn_no)
             yield f" {FALLBACK}"
 
-    async def _say(self, tokens: AsyncGenerator[str], trace: TurnTrace) -> str:
-        """Speaks a token stream phrase by phrase; returns the text sent to TTS."""
+    async def _say(self, tokens: AsyncGenerator[str], trace: TurnTrace, heard: list[str]) -> None:
+        """Speaks a token stream phrase by phrase. A phrase joins `heard` once its first audio
+        reaches playout, so after a barge-in the history holds only what the caller heard."""
         phrase_q: asyncio.Queue[str | None] = asyncio.Queue(PHRASE_QUEUE)
-        audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(AUDIO_QUEUE)
-        spoken: list[str] = []
+        audio_q: asyncio.Queue[tuple[int, str, bytes] | None] = asyncio.Queue(AUDIO_QUEUE)
 
         async def chunk() -> None:
             # Close the token stream explicitly too (and with it the provider's HTTP stream)
@@ -166,18 +207,26 @@ class Conversation:
             await phrase_q.put(None)
 
         async def voice() -> None:
+            n = 0
             while (phrase := await phrase_q.get()) is not None:
-                spoken.append(phrase)
+                n += 1
                 try:
                     async for audio in self.tts.synthesize(phrase):
                         trace.mark("tts_first_audio")
-                        await audio_q.put(audio)
+                        await audio_q.put((n, phrase, audio))
                 except Exception:  # one bad phrase shouldn't end the call (BL-32: fallbacks)
                     log.exception("call %s: TTS failed for %r", self.call_id, phrase)
             await audio_q.put(None)
 
         async def play() -> None:
-            while (audio := await audio_q.get()) is not None:
+            # shortcut: a phrase counts as heard once it starts playing, even if cut mid-way;
+            # word-level truth needs playout timestamps from the transport (BL-07).
+            playing = 0
+            while (item := await audio_q.get()) is not None:
+                n, phrase, audio = item
+                if n != playing:
+                    playing = n
+                    heard.append(phrase)
                 trace.mark("playout_start")
                 await self.audio_out.play(audio)
 
@@ -185,7 +234,6 @@ class Conversation:
             tg.create_task(chunk())
             tg.create_task(voice())
             tg.create_task(play())
-        return " ".join(spoken)
 
 
 async def _once(text: str) -> AsyncGenerator[str]:

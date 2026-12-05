@@ -50,6 +50,10 @@ class AudioOut(Protocol):
         how a slow outbound path pushes back on TTS and the LLM."""
         ...
 
+    async def clear(self) -> None:
+        """Barge-in: stop at once and drop any audio still buffered for the caller."""
+        ...
+
 
 class TraceSink(Protocol):
     async def record(self, trace: TurnTrace) -> None: ...
