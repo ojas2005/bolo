@@ -1,0 +1,322 @@
+[
+ {
+  "phrase": "do packet amul taaza doodh",
+  "name": "Amul Taaza Milk",
+  "size": "500 ml"
+ },
+ {
+  "phrase": "ek kilo aashirvaad atta",
+  "name": "Aashirvaad Atta",
+  "size": "1 kg"
+ },
+ {
+  "phrase": "paanch kilo ashirwad aata",
+  "name": "Aashirvaad Atta",
+  "size": "5 kg"
+ },
+ {
+  "phrase": "das kilo aashirvad atta bhej do",
+  "name": "Aashirvaad Atta",
+  "size": "10 kg"
+ },
+ {
+  "phrase": "amool gold doodh",
+  "name": "Amul Gold Milk",
+  "size": null
+ },
+ {
+  "phrase": "mother dairy wala doodh",
+  "name": "Mother Dairy Toned Milk",
+  "size": null
+ },
+ {
+  "phrase": "amul makhan sau gram",
+  "name": "Amul Butter",
+  "size": "100 g"
+ },
+ {
+  "phrase": "aadha kilo amul butter",
+  "name": "Amul Butter",
+  "size": "500 g"
+ },
+ {
+  "phrase": "ek dahi amul",
+  "name": "Amul Masti Dahi",
+  "size": null
+ },
+ {
+  "phrase": "paneer dena",
+  "name": "Amul Paneer",
+  "size": null
+ },
+ {
+  "phrase": "cheese slice",
+  "name": "Amul Cheese Slices",
+  "size": null
+ },
+ {
+  "phrase": "desi ghee ek litre",
+  "name": "Amul Pure Ghee",
+  "size": null
+ },
+ {
+  "phrase": "besan aadha kilo",
+  "name": "Rajdhani Besan",
+  "size": null
+ },
+ {
+  "phrase": "maida ek kilo",
+  "name": "Maida",
+  "size": null
+ },
+ {
+  "phrase": "sooji",
+  "name": "Suji",
+  "size": null
+ },
+ {
+  "phrase": "india gate basmati chawal paanch kilo",
+  "name": "India Gate Basmati Rice",
+  "size": "5 kg"
+ },
+ {
+  "phrase": "daawat basmati",
+  "name": "Daawat Rozana Basmati Rice",
+  "size": null
+ },
+ {
+  "phrase": "poha aadha kilo",
+  "name": "Poha",
+  "size": null
+ },
+ {
+  "phrase": "arhar dal ek kilo",
+  "name": "Tata Sampann Toor Dal",
+  "size": null
+ },
+ {
+  "phrase": "toor daal",
+  "name": "Tata Sampann Toor Dal",
+  "size": null
+ },
+ {
+  "phrase": "moong ki daal",
+  "name": "Moong Dal",
+  "size": null
+ },
+ {
+  "phrase": "chana daal ek kilo",
+  "name": "Chana Dal",
+  "size": null
+ },
+ {
+  "phrase": "masoor dal",
+  "name": "Masoor Dal",
+  "size": null
+ },
+ {
+  "phrase": "urad daal",
+  "name": "Urad Dal",
+  "size": null
+ },
+ {
+  "phrase": "rajma aadha kilo",
+  "name": "Rajma",
+  "size": null
+ },
+ {
+  "phrase": "safed chana",
+  "name": "Kabuli Chana",
+  "size": null
+ },
+ {
+  "phrase": "fortune sunflower tel",
+  "name": "Fortune Sunflower Oil",
+  "size": null
+ },
+ {
+  "phrase": "sarson ka tel",
+  "name": "Fortune Mustard Oil",
+  "size": null
+ },
+ {
+  "phrase": "saffola gold",
+  "name": "Saffola Gold Oil",
+  "size": null
+ },
+ {
+  "phrase": "nariyal tel parachute",
+  "name": "Parachute Coconut Oil",
+  "size": null
+ },
+ {
+  "phrase": "tata namak",
+  "name": "Tata Salt",
+  "size": null
+ },
+ {
+  "phrase": "sendha namak",
+  "name": "Tata Rock Salt",
+  "size": null
+ },
+ {
+  "phrase": "ek kilo cheeni",
+  "name": "Sugar",
+  "size": null
+ },
+ {
+  "phrase": "gud aadha kilo",
+  "name": "Gur",
+  "size": null
+ },
+ {
+  "phrase": "haldi powder",
+  "name": "Everest Turmeric Powder",
+  "size": null
+ },
+ {
+  "phrase": "everest garam masala",
+  "name": "Everest Garam Masala",
+  "size": null
+ },
+ {
+  "phrase": "lal mirch powder",
+  "name": "Catch Red Chilli Powder",
+  "size": null
+ },
+ {
+  "phrase": "jeera sau gram",
+  "name": "Jeera",
+  "size": null
+ },
+ {
+  "phrase": "tata tea gold chai patti",
+  "name": "Tata Tea Gold",
+  "size": null
+ },
+ {
+  "phrase": "red label chai",
+  "name": "Red Label Tea",
+  "size": null
+ },
+ {
+  "phrase": "nescafe coffee",
+  "name": "Nescafe Classic",
+  "size": null
+ },
+ {
+  "phrase": "bornvita",
+  "name": "Bournvita",
+  "size": null
+ },
+ {
+  "phrase": "coke ki bottle",
+  "name": "Coca-Cola",
+  "size": null
+ },
+ {
+  "phrase": "thumsup",
+  "name": "Thums Up",
+  "size": null
+ },
+ {
+  "phrase": "bisleri paani",
+  "name": "Bisleri Water",
+  "size": null
+ },
+ {
+  "phrase": "parle ji biscuit",
+  "name": "Parle-G Biscuits",
+  "size": null
+ },
+ {
+  "phrase": "good day biscuit",
+  "name": "Britannia Good Day",
+  "size": null
+ },
+ {
+  "phrase": "dark fantasy",
+  "name": "Sunfeast Dark Fantasy",
+  "size": null
+ },
+ {
+  "phrase": "lays chips",
+  "name": "Lays Classic Salted",
+  "size": null
+ },
+ {
+  "phrase": "kurkure",
+  "name": "Kurkure Masala Munch",
+  "size": null
+ },
+ {
+  "phrase": "haldiram bhujia",
+  "name": "Haldiram Aloo Bhujia",
+  "size": null
+ },
+ {
+  "phrase": "dairy milk chocolate",
+  "name": "Cadbury Dairy Milk",
+  "size": null
+ },
+ {
+  "phrase": "char maggi",
+  "name": "Maggi Masala Noodles",
+  "size": null
+ },
+ {
+  "phrase": "maggie noodles",
+  "name": "Maggi Masala Noodles",
+  "size": null
+ },
+ {
+  "phrase": "kissan ketchup",
+  "name": "Kissan Tomato Ketchup",
+  "size": null
+ },
+ {
+  "phrase": "double roti",
+  "name": "Britannia Bread",
+  "size": null
+ },
+ {
+  "phrase": "brown bread",
+  "name": "Harvest Gold Brown Bread",
+  "size": null
+ },
+ {
+  "phrase": "ek darjan ande",
+  "name": "Eggs",
+  "size": null
+ },
+ {
+  "phrase": "colgate toothpaste",
+  "name": "Colgate Strong Teeth",
+  "size": null
+ },
+ {
+  "phrase": "lifebuoy sabun",
+  "name": "Lifebuoy Soap",
+  "size": null
+ },
+ {
+  "phrase": "surf exel",
+  "name": "Surf Excel Easy Wash",
+  "size": null
+ },
+ {
+  "phrase": "harpic toilet cleaner",
+  "name": "Harpic",
+  "size": null
+ },
+ {
+  "phrase": "good knight refill",
+  "name": "Good Knight Refill",
+  "size": null
+ },
+ {
+  "phrase": "maachis",
+  "name": "Matchbox",
+  "size": null
+ }
+]
