@@ -1,5 +1,5 @@
 import json
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -15,6 +15,14 @@ class FakeShop:
     def __init__(self, down: bool = False) -> None:
         self.down = down
         self.placed: list[OrderDraft] = []
+        self.messages: list[tuple[str, str, str, str]] = []
+
+    async def leave_message(
+        self, call_id: str, phone: str, text: str, reason: Literal["caller", "agent_failure"]
+    ) -> None:
+        if self.down:
+            raise httpx.ConnectError("down")
+        self.messages.append((call_id, phone, text, reason))
 
     async def search(self, query: str) -> dict[str, Any]:
         if self.down:
@@ -31,7 +39,7 @@ class FakeShop:
 
 
 def tools(shop: FakeShop | None = None) -> OrderTools:
-    return OrderTools(OrderSession("+919876543210"), shop or FakeShop())
+    return OrderTools(OrderSession("+919876543210", call_id="call-1"), shop or FakeShop())
 
 
 async def call(t: OrderTools, name: str, **args: object) -> tuple[dict[str, Any], bool]:
@@ -44,7 +52,7 @@ def test_definitions_have_schemas_for_all_tools() -> None:
     assert set(defs) == {
         "search_catalog", "add_item", "update_item", "remove_item", "get_cart",
         "start_read_back", "accept_read_back", "set_fulfilment", "confirm_order",
-        "transfer_to_shopkeeper",
+        "transfer_to_shopkeeper", "take_message",
     }  # fmt: skip
     assert defs["add_item"]["input_schema"]["required"] == ["product_id", "qty"]
     assert all(d["eager_input_streaming"] for d in defs.values())
@@ -140,3 +148,17 @@ async def test_state_note_carries_cart_between_turns() -> None:
         "[order: step taking_items; cart 1 Amul Taaza Milk 500 ml x2; total 54 rupaye;"
         " fulfilment pickup upi]"
     )
+
+
+async def test_take_message() -> None:
+    shop = FakeShop()
+    t = tools(shop)
+    out, err = await call(t, "take_message", text="Please call about credit.")
+    assert not err and out == {"ok": True}
+    assert shop.messages == [("call-1", "+919876543210", "Please call about credit.", "caller")]
+    for text in ("", "   ", "x" * 501):
+        _, err = await call(t, "take_message", text=text)
+        assert err
+    assert len(shop.messages) == 1
+    out, err = await call(tools(FakeShop(down=True)), "take_message", text="Please call.")
+    assert err and out["error"] == "backend_unavailable"

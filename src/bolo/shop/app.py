@@ -87,10 +87,28 @@ class OrderItemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
+    ref: str | None = Field(default=None, min_length=1, max_length=64)
     phone: Phone
     items: list[OrderItemIn] = Field(min_length=1, max_length=50)
     fulfilment: Literal["delivery", "pickup"]
     payment: Literal["cash", "upi"]
+
+
+class MessageIn(BaseModel, extra="forbid"):
+    call_id: str = Field(min_length=1, max_length=64)
+    phone: Annotated[Phone, Field(max_length=32)]
+    text: str = Field(min_length=1, max_length=500, pattern=r"\S")
+    reason: Literal["caller", "agent_failure"]
+
+
+class Message(MessageIn):
+    id: int
+    created_at: datetime
+    handled: bool
+
+
+class HandledIn(BaseModel, extra="forbid"):
+    handled: Literal[True]
 
 
 class StatusIn(BaseModel):
@@ -307,6 +325,14 @@ def create_app(
         if len(set(ids)) != len(ids):
             raise HTTPException(422, "each product may appear once; set its qty instead")
         async with db.transaction():
+            if body.ref is not None:
+                # Serialize retries of the same reference, including simultaneous requests.
+                await db.execute(
+                    "select pg_advisory_xact_lock(hashtextextended(%s, 0))", (body.ref,)
+                )
+                cur = await db.execute("select id from orders where ref = %s", (body.ref,))
+                if existing := await cur.fetchone():
+                    return await _get_order(db, existing["id"])
             cur = await db.execute(
                 "select id, price_paise from products where id = any(%s) and in_stock", (ids,)
             )
@@ -322,9 +348,9 @@ def create_app(
             cust = await cur.fetchone()
             assert cust is not None
             cur = await db.execute(
-                "insert into orders (customer_id, fulfilment, payment, total_paise)"
-                " values (%s, %s, %s, %s) returning id",
-                (cust["id"], body.fulfilment, body.payment, total),
+                "insert into orders (customer_id, fulfilment, payment, total_paise, ref)"
+                " values (%s, %s, %s, %s, %s) returning id",
+                (cust["id"], body.fulfilment, body.payment, total, body.ref),
             )
             order = await cur.fetchone()
             assert order is not None
@@ -337,16 +363,53 @@ def create_app(
         events.publish(order["id"])
         return await _get_order(db, order["id"])
 
+    @api.post("/messages", status_code=201)
+    async def leave_message(db: Conn, body: MessageIn) -> Message:
+        async with db.transaction():
+            cur = await db.execute(
+                "insert into messages (call_id, phone, text, reason) values (%s, %s, %s, %s)"
+                " returning *",
+                (body.call_id, body.phone, body.text, body.reason),
+            )
+            row = await cur.fetchone()
+            assert row is not None
+        message = Message.model_validate(row)
+        events.publish(message.id, "message")
+        return message
+
+    @api.get("/messages")
+    async def list_messages(db: Conn, handled: bool = False) -> list[Message]:
+        cur = await db.execute("select * from messages where handled = %s order by id", (handled,))
+        return [Message.model_validate(r) for r in await cur.fetchall()]
+
+    @api.patch("/messages/{message_id}")
+    async def handle_message(db: Conn, message_id: int, body: HandledIn) -> Message:
+        async with db.transaction():
+            cur = await db.execute(
+                "update messages set handled = %s where id = %s returning *",
+                (body.handled, message_id),
+            )
+            if not (row := await cur.fetchone()):
+                raise HTTPException(404, "message not found")
+        events.publish(message_id, "message")
+        return Message.model_validate(row)
+
     @api.get("/orders/events", response_class=EventSourceResponse)
     async def order_events(request: Request) -> AsyncIterator[ServerSentEvent]:
-        """One `order` event with the full order each time one is created or changes.
-        Clients load GET /orders first and again after a reconnect."""
+        """Full `order` and `message` events each time a record is created or changes.
+        Clients reload orders and unhandled messages after a reconnect."""
         async with events.subscribe() as changed:
             while True:
-                order_id = await changed.get()
+                kind, record_id = await changed.get()
                 async with request.app.state.pool.connection() as db:
-                    order = await _get_order(db, order_id)
-                yield ServerSentEvent(event="order", id=str(order_id), data=order)
+                    if kind == "message":
+                        cur = await db.execute("select * from messages where id = %s", (record_id,))
+                        if not (row := await cur.fetchone()):
+                            continue  # retention may have removed an old handled message
+                        data: Order | Message = Message.model_validate(row)
+                    else:
+                        data = await _get_order(db, record_id)
+                yield ServerSentEvent(event=kind, id=f"{kind}-{record_id}", data=data)
 
     @api.patch("/orders/{order_id}")
     async def set_status(db: Conn, order_id: int, body: StatusIn) -> Order:

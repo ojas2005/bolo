@@ -60,6 +60,7 @@ class OrderDraft:
     lines: tuple[tuple[int, int], ...]  # (product_id, qty)
     fulfilment: Fulfilment
     total_paise: int
+    ref: str | None = None
 
 
 _EDITABLE = {CallState.GREETING, CallState.TAKING_ITEMS, CallState.READ_BACK, CallState.FULFILMENT}
@@ -69,6 +70,7 @@ _FINAL = {CallState.CONFIRMED, CallState.GOODBYE, CallState.HANDOFF}
 @dataclass
 class OrderSession:
     phone: str
+    call_id: str | None = None
     state: CallState = CallState.GREETING
     cart: dict[int, CartLine] = field(default_factory=dict)
     fulfilment: Fulfilment | None = None
@@ -160,6 +162,7 @@ class OrderSession:
             raise ToolError("fulfilment_required", "Ask delivery or pickup, and cash or UPI.")
         draft = OrderDraft(
             phone=self.phone,
+            ref=self.call_id,
             lines=tuple((pid, line.qty) for pid, line in self.cart.items()),
             fulfilment=self.fulfilment,
             total_paise=self.total_paise,

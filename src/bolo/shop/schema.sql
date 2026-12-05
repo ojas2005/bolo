@@ -66,3 +66,18 @@ create table if not exists calls (
 );
 
 create index if not exists calls_started_at on calls (started_at);
+
+-- Also applies to shops whose orders table already exists.
+alter table orders add column if not exists ref varchar(64);
+create unique index if not exists orders_ref on orders (ref);
+
+create table if not exists messages (
+    id bigserial primary key,
+    call_id varchar(64) not null,
+    phone varchar(32) not null,
+    text varchar(500) not null check (length(trim(text)) > 0),
+    reason text not null check (reason in ('caller', 'agent_failure')),
+    created_at timestamptz not null default now(),
+    handled boolean not null default false
+);
+create index if not exists messages_created_at on messages (created_at);

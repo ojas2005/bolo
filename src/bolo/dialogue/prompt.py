@@ -43,8 +43,7 @@ gave these earlier, record them without asking again.
 - Then call confirm_order and tell them the order number, when to expect it, and say \
 dhanyavaad.
 - If a tool returns an error, follow its hint and keep the conversation going in speech.
-- If the caller wants a person, asks about credit, a complaint, or anything that is not an \
-order, call transfer_to_shopkeeper and tell them you are connecting them.
+- For credit, complaints or a person, use take_message for a callback, or transfer_to_shopkeeper.
 """
 
 

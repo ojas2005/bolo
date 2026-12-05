@@ -45,6 +45,10 @@
       </div>
       <section id="dashboard" aria-label="Order board" hidden>
         <p id="action-error" class="notice error-text" role="alert" hidden></p>
+        <section id="messages" class="lane messages" aria-labelledby="messages-title" hidden>
+          <h2 id="messages-title" class="lane-title" tabindex="-1">Messages <span id="messages-count" class="count"></span></h2>
+          <div id="message-list" class="orders"></div>
+        </section>
         <div class="board">
           <section class="lane lane-new" aria-labelledby="new-title">
             <h2 id="new-title" class="lane-title" tabindex="-1">New <span id="new-count" class="count">0</span></h2>
