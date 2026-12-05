@@ -41,6 +41,7 @@ class ClaudeProvider:
         rounds = bad_json = 0
         while True:
             spoke = False
+            last = ""
             try:
                 async with self._client.beta.messages.stream(
                     model=self._model,
@@ -53,7 +54,7 @@ class ClaudeProvider:
                     tools=defs or omit,
                 ) as s:
                     async for text in s.text_stream:
-                        spoke = True
+                        spoke, last = True, text
                         yield text
                     final = await s.get_final_message()
             except ValueError:
@@ -74,6 +75,8 @@ class ClaudeProvider:
             rounds += 1
             if rounds > MAX_TOOL_ROUNDS:
                 raise ToolLoopError(f"{rounds} tool rounds in one turn")
+            if last and not last[-1].isspace():
+                yield " "  # keep "...sahi hai?" and the next round's words apart for the chunker
             messages.append(_assistant(final))
             results: list[BetaToolResultBlockParam] = []
             for call in calls:  # in order: cart calls depend on each other
