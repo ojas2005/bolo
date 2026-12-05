@@ -43,6 +43,7 @@ class ClaudeProvider:
         defs = cast(list[BetaToolUnionParam], tools.definitions) if tools else []
         rounds = bad_json = 0
         while True:
+            spoke = False
             try:
                 async with self._client.beta.messages.stream(
                     model=self._model,
@@ -55,13 +56,15 @@ class ClaudeProvider:
                     tools=defs or omit,
                 ) as s:
                     async for text in s.text_stream:
+                        spoke = True
                         yield text
                     final = await s.get_final_message()
             except ValueError:
                 # Tool input JSON the SDK could not parse at all (eager input streaming).
-                # No tool_use id to answer, so re-issue the turn, a bounded number of times.
+                # No tool_use id to answer, so re-issue the turn, a bounded number of times,
+                # but never after this round already spoke: the caller would hear it twice.
                 bad_json += 1
-                if bad_json > MAX_BAD_JSON_RETRIES:
+                if spoke or bad_json > MAX_BAD_JSON_RETRIES:
                     raise
                 continue
             bad_json = 0

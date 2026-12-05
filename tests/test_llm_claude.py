@@ -139,3 +139,32 @@ async def test_runaway_tool_loop_stops() -> None:
             "s", [{"role": "user", "content": "x"}], Tools()
         ):
             pass
+
+
+@pytest.mark.parametrize("spoke", [False, True])
+async def test_bad_tool_json_retried_only_if_nothing_was_spoken(
+    monkeypatch: pytest.MonkeyPatch, spoke: bool
+) -> None:
+    from anthropic.lib.streaming import _beta_messages
+
+    real = _beta_messages.BetaAsyncMessageStream.get_final_message
+    failures = [ValueError("unparseable tool input")]
+
+    async def flaky(self: Any) -> Any:  # the SDK raises this for tool JSON it can't parse
+        if failures:
+            raise failures.pop()
+        return await real(self)
+
+    monkeypatch.setattr(_beta_messages.BetaAsyncMessageStream, "get_final_message", flaky)
+    seen: list[dict[str, Any]] = []
+    blocks: list[Block] = [("text", "Ek second.")] if spoke else []
+    p = _provider([_sse("end_turn", *blocks)], seen)
+    history: list[Any] = [{"role": "user", "content": "x"}]
+    if spoke:
+        with pytest.raises(ValueError):
+            async for _ in p.stream("s", history, Tools()):
+                pass
+        assert len(seen) == 1  # not re-issued: the caller already heard "Ek second."
+    else:
+        _ = [t async for t in p.stream("s", history, Tools())]
+        assert len(seen) == 2  # silent round re-issued
