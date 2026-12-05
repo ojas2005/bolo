@@ -18,6 +18,7 @@ import sys
 import httpx
 import psycopg
 from anthropic import AsyncAnthropic
+from groq import AsyncGroq
 
 from bolo.config import Settings
 from bolo.dialogue.order import CallState, OrderSession
@@ -103,7 +104,8 @@ async def run_call(
     ]
     replies: list[str] = []
     for line in lines:
-        history.append({"role": "user", "content": line})
+        session.caller_turn()
+        history.append({"role": "user", "content": f"{tools.state_note()}\n{line}"})
         reply = "".join([t async for t in llm.stream(system_prompt(SHOP), history, tools)])
         history.append({"role": "assistant", "content": reply or "..."})
         replies.append(reply)
@@ -123,7 +125,12 @@ async def main() -> int:
         await c.execute("drop table if exists order_items, orders, customers, products cascade")
     llm: LlmProvider
     if settings.groq_api_key:
-        llm = GroqProvider.from_key(settings.groq_api_key.get_secret_value(), settings.groq_model)
+        # Not the voice client: the free tier's tokens-per-minute cap means waiting out 429s
+        # (the SDK honours retry-after) is expected here, and a stuck call costs nothing.
+        groq_key = settings.groq_api_key.get_secret_value()
+        llm = GroqProvider(
+            AsyncGroq(api_key=groq_key, max_retries=12, timeout=60), settings.groq_model
+        )
         print(f"LLM: Groq {settings.groq_model}")
     else:
         key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
