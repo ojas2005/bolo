@@ -18,6 +18,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any
 
+from bolo.dialogue.prompt import CONSENT_NOTICE
 from bolo.dialogue.speech import speakable
 from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
 from bolo.llm.chunker import phrases
@@ -82,6 +83,7 @@ class Conversation:
         audio_out: AudioOut,
         tools: ToolRunner | None = None,
         greeting: str | None = None,
+        notice: str | None = CONSENT_NOTICE,
         on_caller_turn: Callable[[], None] | None = None,
         sink: TraceSink | None = None,
         fillers: FillerCache | None = None,
@@ -96,6 +98,8 @@ class Conversation:
         self.llm, self.vad, self.stt, self.tts, self.audio_out = llm, vad, stt, tts, audio_out
         self.tools = tools
         self.greeting = greeting
+        self.notice = notice
+        self.notice_played = False  # for the call record: the notice was heard in full
         self.on_caller_turn = on_caller_turn  # e.g. OrderSession.caller_turn
         self.sink = sink
         self.fillers, self.filler_after = fillers, filler_after
@@ -308,6 +312,10 @@ class Conversation:
     # --- agent side ----------------------------------------------------------------------
 
     async def _respond(self) -> None:
+        if self.notice:
+            # Spoken outside the cancellable reply task, so barge-in can't cut it short.
+            await self._say(_once(self.notice), TurnTrace(self.call_id, 0), [])
+            self.notice_played = True
         if self.greeting:
             heard = await self._speak(_once(self.greeting), TurnTrace(self.call_id, 0))
             self.history.append({"role": "assistant", "content": heard or self.greeting})

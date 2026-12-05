@@ -55,3 +55,10 @@ def system_prompt(shop: str) -> str:
 def greeting(shop: str) -> str:
     """Played at once when the call connects, without waiting for the LLM."""
     return f"Namaste, {shop}. Bataiye, kya chahiye?"
+
+
+# Played before the greeting on every call (DPDP: say that it's recorded, why, and for how long).
+# It is not interruptible, and must match the retention job's window (shop/retention.py).
+CONSENT_NOTICE = (
+    "Yeh call aapka order sahi lene ke liye record hoti hai, aur 30 din mein delete ho jaati hai."
+)
