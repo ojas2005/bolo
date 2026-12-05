@@ -15,7 +15,9 @@ class LlmProvider(Protocol):
     """Streams reply text as it is generated.
 
     Cancellation contract: cancelling the task that iterates `stream` must close the
-    upstream request promptly, so providers wrap the request in `async with`.
+    upstream request promptly, so providers wrap the request in `async with`. Callers that may
+    stop early without cancelling must iterate under `contextlib.aclosing(...)` so the request
+    is closed at once instead of at garbage collection.
     """
 
     def stream(self, system: str, history: Sequence[ChatTurn]) -> AsyncIterator[str]: ...

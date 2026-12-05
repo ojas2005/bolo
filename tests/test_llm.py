@@ -36,3 +36,13 @@ async def test_tokens_stream_and_cancel_stops_within_50ms() -> None:
     await asyncio.gather(task, return_exceptions=True)
     assert isinstance(provider, FakeProvider) and provider.closed_at is not None
     assert provider.closed_at - cancelled_at < 0.05
+
+
+async def test_early_break_under_aclosing_closes_stream() -> None:
+    from contextlib import aclosing
+
+    provider = FakeProvider()
+    async with aclosing(provider.stream("sys", [])) as tokens:
+        async for _ in tokens:
+            break
+    assert provider.closed_at is not None
