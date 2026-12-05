@@ -146,8 +146,11 @@ class Shop:
 
 
 class Provider:
-    def __init__(self, turns: list[list[tuple[str, object]] | Exception]) -> None:
+    def __init__(
+        self, turns: list[list[tuple[str, object]] | Exception], replies: list[str] | None = None
+    ) -> None:
         self.turns = iter(turns)
+        self.replies = iter(replies or [])
         self.histories: list[list[ChatTurn]] = []
 
     async def warm(self) -> None:
@@ -165,7 +168,7 @@ class Provider:
         for name, args in turn:
             _, error = await tools.run(name, args)
             assert not error
-        yield "Theek hai."
+        yield next(self.replies, "Theek hai.")
 
 
 async def test_shared_call_loop_records_real_tools_and_state() -> None:
@@ -272,3 +275,18 @@ def test_acceptance_threshold_and_latest_attempt(
     assert f"{passed}/30" in output
     if passed < 30:
         assert "FAIL TS-30: wrong qty" in output
+
+
+async def test_caller_agrees_again_when_the_agent_reconfirms_but_only_twice() -> None:
+    read_back = [("add_item", {"product_id": 1, "qty": 2}), ("start_read_back", {})]
+    confirm = [("accept_read_back", {}), ("set_fulfilment", {"mode": "pickup", "payment": "cash"}),
+               ("confirm_order", {})]  # fmt: skip
+    # The agent asks again after the caller's "haan" (seen live in TS-04), then confirms.
+    provider = Provider([read_back, [], confirm], replies=["Sahi hai?", "Theek hai?", "Done."])
+    result = await run_call(provider, Shop(), ["2 doodh, pickup, cash", "Haan, sahi hai."])
+    assert score(SCRIPTS[0], result)[0] and result.extra_turns == 1
+
+    # An agent that never stops re-asking still fails, after two agreeing replies.
+    stuck = Provider([read_back, [], [], []], replies=["Sahi hai?"] * 4)
+    result = await run_call(stuck, Shop(), ["2 doodh, pickup, cash", "Haan, sahi hai."])
+    assert not score(SCRIPTS[0], result)[0] and result.extra_turns == 2

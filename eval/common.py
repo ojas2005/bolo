@@ -35,6 +35,8 @@ class CallResult:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     # Current providers do not expose streamed usage; never estimate billable tokens.
     tokens: dict[str, int] | None = None
+    # Agreeing replies the simulated caller added after its script (see run_call).
+    extra_turns: int = 0
 
     @property
     def message_taken(self) -> bool:
@@ -54,6 +56,10 @@ class RecordedTools(OrderTools):
         return content, is_error
 
 
+MAX_EXTRA_TURNS = 2
+AGREE = "Haan, sahi hai."
+
+
 async def run_call(
     llm: LlmProvider, shop: ShopClient, lines: list[str], result: CallResult | None = None
 ) -> CallResult:
@@ -65,7 +71,8 @@ async def run_call(
         {"role": "assistant", "content": greeting(SHOP)},
     ]
     result.transcript.extend(history)
-    for line in lines:
+
+    async def say(line: str) -> str:
         session.caller_turn()
         history.append({"role": "user", "content": f"{tools.state_note()}\n{line}"})
         result.transcript.append({"role": "user", "content": line})
@@ -75,8 +82,23 @@ async def run_call(
             reply["content"] += text
         history.append({"role": "assistant", "content": reply["content"] or "..."})
         print(f"  caller: {line}\n  agent:  {reply['content']}")
+        return reply["content"]
+
+    reply = ""
+    for line in lines:
+        reply = await say(line)
         if session.state in (CallState.CONFIRMED, CallState.HANDOFF):
-            break
+            return result
+    # A real caller answers a repeated "sahi hai?" too: if the script ran out while the order
+    # waits on confirmation, agree (at most twice). Scoring is unchanged and extra_turns is
+    # recorded, so an agent that keeps re-asking still shows up in the results.
+    while (
+        result.extra_turns < MAX_EXTRA_TURNS
+        and session.state in (CallState.READ_BACK, CallState.FULFILMENT)
+        and "?" in reply
+    ):
+        result.extra_turns += 1
+        reply = await say(AGREE)
     return result
 
 

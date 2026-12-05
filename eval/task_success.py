@@ -297,6 +297,7 @@ async def run_scripts(
             "order_id": s.order_id,
             "fulfilment": asdict(s.fulfilment) if s.fulfilment else None,
             "tokens": result.tokens,
+            "extra_turns": result.extra_turns,
             "transcript": result.transcript,
             "tool_calls": result.tool_calls,
         }
@@ -334,7 +335,8 @@ async def main() -> int:
     if scripts:
         try:
             # No SDK retries: daily-cap 429s must return promptly, not sleep until tomorrow.
-            async with eval_backend(groq_retries=0) as (llm, shop):
+            # Retries wait out the per-minute limit; a daily-cap 429 still surfaces afterwards.
+            async with eval_backend() as (llm, shop):
                 stopped = await run_scripts(llm, shop, scripts, RESULTS, args.only)
         except ValueError as e:
             print(e)
