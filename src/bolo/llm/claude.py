@@ -11,7 +11,14 @@ from anthropic.types.beta import (
     BetaUserMessageParam,
 )
 
-from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, LlmRefusal, ToolLoopError, ToolRunner
+from bolo.llm.base import (
+    MAX_TOOL_ROUNDS,
+    ChatTurn,
+    LlmRefusal,
+    QuestionGate,
+    ToolLoopError,
+    ToolRunner,
+)
 
 __all__ = ["ClaudeProvider", "ToolLoopError"]
 
@@ -39,6 +46,7 @@ class ClaudeProvider:
         messages: list[BetaMessageParam] = [_to_param(t) for t in history]
         defs = cast(list[BetaToolUnionParam], tools.definitions) if tools else []
         rounds = bad_json = 0
+        gate = QuestionGate()
         while True:
             spoke = False
             last = ""
@@ -53,9 +61,10 @@ class ClaudeProvider:
                     fallbacks="default",
                     tools=defs or omit,
                 ) as s:
-                    async for text in s.text_stream:
-                        spoke, last = True, text
-                        yield text
+                    async for chunk in s.text_stream:
+                        if text := gate.feed(chunk):
+                            spoke, last = True, text
+                            yield text
                     final = await s.get_final_message()
             except ValueError:
                 # Tool input JSON the SDK could not parse at all (eager input streaming).
@@ -75,8 +84,8 @@ class ClaudeProvider:
             rounds += 1
             if rounds > MAX_TOOL_ROUNDS:
                 raise ToolLoopError(f"{rounds} tool rounds in one turn")
-            if last and not last[-1].isspace():
-                yield " "  # keep "...sahi hai?" and the next round's words apart for the chunker
+            if last and not last[-1].isspace() and not gate.asked:
+                yield " "  # keep "...theek hai." and the next round's words apart for the chunker
             messages.append(_assistant(final))
             results: list[BetaToolResultBlockParam] = []
             for call in calls:  # in order: cart calls depend on each other
@@ -89,6 +98,8 @@ class ClaudeProvider:
                         "is_error": is_error,
                     }
                 )
+            if gate.asked:
+                return  # tools ran; the caller answers the question before the model goes on
             # All results for one assistant turn go back in a single user message.
             messages.append({"role": "user", "content": results})
 

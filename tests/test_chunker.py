@@ -54,3 +54,7 @@ async def test_async_phrases() -> None:
             yield t
 
     assert [p async for p in phrases(tokens())] == ["Haan ji,", "bataiye kya chahiye?"]
+
+
+def test_rs_abbreviation_stays_with_its_amount() -> None:
+    assert run("Total Rs. 354 hai. Aur kuch?", 1) == ["Total Rs. 354 hai.", "Aur kuch?"]

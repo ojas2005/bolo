@@ -129,3 +129,14 @@ async def test_rejected_order_is_not_reported_as_an_outage() -> None:
     out, err = await call(t, "confirm_order")
     assert err and out["error"] == "order_rejected" and "out-of-stock" in out["hint"]
     assert t.session.state is CallState.FULFILMENT  # still fixable and retryable
+
+
+async def test_state_note_carries_cart_between_turns() -> None:
+    t = tools()
+    assert t.state_note() == "[order: step greeting; cart empty]"
+    await call(t, "add_item", product_id=1, qty=2)
+    await call(t, "set_fulfilment", mode="pickup", payment="upi")
+    assert t.state_note() == (
+        "[order: step taking_items; cart 1 Amul Taaza Milk 500 ml x2; total 54 rupaye;"
+        " fulfilment pickup upi]"
+    )

@@ -216,6 +216,18 @@ class OrderTools:
         self.session.transfer(a.reason)
         return {"state": self.session.state}
 
+    def state_note(self) -> str:
+        """One line put before each caller message so the model keeps the cart between turns
+        (only spoken text stays in history; tool results don't)."""
+        s = self.session
+        lines = "; ".join(
+            f"{pid} {ln.product.name} {ln.product.size} x{ln.qty}" for pid, ln in s.cart.items()
+        )
+        f = s.fulfilment
+        fulfil = f"; fulfilment {f.mode} {f.payment}" if f else ""
+        cart = f"cart {lines}; total {_rupees(s.total_paise)} rupaye" if lines else "cart empty"
+        return f"[order: step {s.state}; {cart}{fulfil}]"
+
     def _cart(self) -> dict[str, Any]:
         lines = [
             {"product_id": pid, "name": ln.product.name, "size": ln.product.size, "qty": ln.qty,

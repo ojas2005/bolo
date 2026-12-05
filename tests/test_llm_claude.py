@@ -171,7 +171,22 @@ async def test_bad_tool_json_retried_only_if_nothing_was_spoken(
 
 
 async def test_rounds_are_separated_by_a_space() -> None:
-    first = _sse("tool_use", ("text", "Sahi hai?"), ("tool_use", "t1", "search_catalog", "{}"))
-    p = _provider([first, _sse("end_turn", ("text", "Delivery ya pickup?"))], [])
+    first = _sse("tool_use", ("text", "Theek hai."), ("tool_use", "t1", "search_catalog", "{}"))
+    p = _provider([first, _sse("end_turn", ("text", "Aur kuch?"))], [])
     out = [t async for t in p.stream("s", [{"role": "user", "content": "x"}], Tools())]
-    assert "".join(out) == "Sahi hai? Delivery ya pickup?"
+    assert "".join(out) == "Theek hai. Aur kuch?"
+
+
+async def test_reply_ends_at_first_question_but_its_tools_still_run() -> None:
+    seen: list[dict[str, Any]] = []
+    first = _sse(
+        "tool_use",
+        ("text", "Aapka order 354 rupaye. Sahi hai? Haan, theek hai."),  # answers for the caller
+        ("tool_use", "t1", "search_catalog", '{"query": "atta"}'),
+    )
+    tools = Tools()
+    p = _provider([first, _sse("end_turn", ("text", "Delivery ya pickup?"))], seen)
+    out = [t async for t in p.stream("s", [{"role": "user", "content": "x"}], tools)]
+    assert "".join(out) == "Aapka order 354 rupaye. Sahi hai?"
+    assert tools.calls == [("search_catalog", {"query": "atta"})]
+    assert len(seen) == 1  # no new round after a question

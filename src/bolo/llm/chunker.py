@@ -3,8 +3,9 @@
 import re
 from collections.abc import AsyncIterable, AsyncIterator
 
-# A clause ends at । . , ? ! only when whitespace follows, so "354.50" or "3.5kg" never split.
-_BOUNDARY = re.compile(r"[।.,?!](?=\s)")
+# A clause ends at । . , ? ! only when whitespace follows, so "354.50" or "3.5kg" never split,
+# and never at the dot of "Rs." so an amount stays in one phrase for speech cleanup.
+_BOUNDARY = re.compile(r"(?<!\b[Rr]s)[।.,?!](?=\s)")
 
 
 class PhraseChunker:

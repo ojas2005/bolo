@@ -18,6 +18,26 @@ class ToolLoopError(Exception):
     """The model kept calling tools without finishing the reply."""
 
 
+class QuestionGate:
+    """Ends the spoken reply at its first question: the caller answers next.
+
+    Prompts ask models to stop after a question, but some (seen with gpt-oss on Groq) keep
+    going and even answer for the caller. Text after the first "?" is not spoken; providers
+    still read the rest of the round so tool calls in it run, then start no new round.
+    """
+
+    def __init__(self) -> None:
+        self.asked = False
+
+    def feed(self, text: str) -> str:
+        if self.asked:
+            return ""
+        if (i := text.find("?")) >= 0:
+            self.asked = True
+            return text[: i + 1]
+        return text
+
+
 class ToolRunner(Protocol):
     """Tools the model may call during a reply. Definitions use JSON Schema inputs."""
 

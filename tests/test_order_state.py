@@ -202,3 +202,16 @@ def test_model_cannot_accept_its_own_read_back() -> None:
     s.caller_turn()  # "haan, sahi hai"
     s.accept_read_back()
     assert s.state is CallState.FULFILMENT
+
+
+async def test_unrecorded_agreement_gets_a_recovery_hint() -> None:
+    s = OrderSession("+919876543210")
+    s.add_item(TAAZA, 1)
+    s.start_read_back()
+    s.caller_turn()  # "haan" - but the model skips accept_read_back
+    s.set_fulfilment(DELIVERY)
+    with pytest.raises(ToolError) as e:
+        await s.confirm(Shop().place)
+    assert code(e) == "read_back_not_accepted" and "accept_read_back" in e.value.hint
+    s.accept_read_back()
+    assert await s.confirm(Shop().place) == 1042
