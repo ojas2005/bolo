@@ -1,80 +1,141 @@
 import json
+from typing import Any
 
 import httpx2 as httpx
 import pytest
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
 
 from bolo.llm import LlmRefusal
-from bolo.llm.claude import ClaudeProvider
+from bolo.llm.claude import ClaudeProvider, ToolLoopError
+
+Block = tuple[str, ...]  # ("text", chunk, ...) or ("tool_use", id, name, json)
 
 
-def _sse(stop_reason: str, texts: list[str]) -> bytes:
+def _sse(stop_reason: str, *blocks: Block) -> bytes:
     msg = {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-opus-5-5",
-        "content": [],
-        "stop_reason": None,
-        "stop_sequence": None,
+        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+        "content": [], "stop_reason": None, "stop_sequence": None,
         "usage": {"input_tokens": 1, "output_tokens": 0},
-    }
-    events: list[tuple[str, dict[str, object]]] = [
-        ("message_start", {"type": "message_start", "message": msg}),
-        (
-            "content_block_start",
-            {
-                "type": "content_block_start",
-                "index": 0,
-                "content_block": {"type": "text", "text": ""},
-            },
-        ),
-    ]
-    events += [
-        (
-            "content_block_delta",
-            {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}},
-        )
-        for t in texts
-    ]
-    events += [
-        ("content_block_stop", {"type": "content_block_stop", "index": 0}),
-        (
-            "message_delta",
-            {
-                "type": "message_delta",
-                "delta": {"stop_reason": stop_reason, "stop_sequence": None},
-                "usage": {"output_tokens": len(texts)},
-            },
-        ),
-        ("message_stop", {"type": "message_stop"}),
-    ]
-    return "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in events).encode()
+    }  # fmt: skip
+    ev: list[tuple[str, dict[str, Any]]] = [("message_start", {"message": msg})]
+    for i, b in enumerate(blocks):
+        if b[0] == "text":
+            ev.append(
+                ("content_block_start", {"index": i, "content_block": {"type": "text", "text": ""}})
+            )
+            ev += [
+                ("content_block_delta", {"index": i, "delta": {"type": "text_delta", "text": t}})
+                for t in b[1:]
+            ]
+        else:
+            _, tid, name, args = b
+            start = {"type": "tool_use", "id": tid, "name": name, "input": {}}
+            ev.append(("content_block_start", {"index": i, "content_block": start}))
+            delta = {"type": "input_json_delta", "partial_json": args}
+            ev.append(("content_block_delta", {"index": i, "delta": delta}))
+        ev.append(("content_block_stop", {"index": i}))
+    ev += [
+        ("message_delta", {"delta": {"stop_reason": stop_reason, "stop_sequence": None},
+                           "usage": {"output_tokens": 1}}),
+        ("message_stop", {}),
+    ]  # fmt: skip
+    return "".join(f"event: {e}\ndata: {json.dumps({'type': e, **d})}\n\n" for e, d in ev).encode()
 
 
-def _provider(body: bytes, seen: list[dict[str, object]]) -> ClaudeProvider:
+def _provider(bodies: list[bytes], seen: list[dict[str, Any]]) -> ClaudeProvider:
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append(json.loads(req.content))
+        body = bodies[min(len(seen), len(bodies)) - 1]
         return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
+    transport = httpx.MockTransport(handler)
     client = AsyncAnthropic(
-        api_key="test", http_client=DefaultAsyncHttpxClient(transport=httpx.MockTransport(handler))
+        api_key="test", http_client=DefaultAsyncHttpxClient(transport=transport)
     )
     return ClaudeProvider(client=client)
 
 
+class Tools:
+    definitions = [
+        {"name": "search_catalog", "description": "d", "input_schema": {"type": "object"}}
+    ]
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, object]] = []
+
+    async def run(self, name: str, args: object) -> tuple[str, bool]:
+        self.calls.append((name, args))
+        return '{"results": []}', False
+
+
 async def test_streams_text_and_sends_expected_request() -> None:
-    seen: list[dict[str, object]] = []
-    p = _provider(_sse("end_turn", ["Haan ji, ", "bataiye."]), seen)
+    seen: list[dict[str, Any]] = []
+    p = _provider([_sse("end_turn", ("text", "Haan ji, ", "bataiye."))], seen)
     out = [t async for t in p.stream("sys", [{"role": "user", "content": "namaste"}])]
     assert out == ["Haan ji, ", "bataiye."]
     assert seen[0]["model"] == "claude-opus-5-5"
     assert seen[0]["fallbacks"] == "default"
     assert seen[0]["messages"] == [{"role": "user", "content": "namaste"}]
+    assert "tools" not in seen[0]
 
 
 async def test_refusal_raises() -> None:
-    p = _provider(_sse("refusal", []), [])
+    p = _provider([_sse("refusal")], [])
     with pytest.raises(LlmRefusal):
         async for _ in p.stream("sys", [{"role": "user", "content": "x"}]):
+            pass
+
+
+async def test_tool_round_trip_then_spoken_answer() -> None:
+    seen: list[dict[str, Any]] = []
+    first = _sse(
+        "tool_use",
+        ("text", "Ek second. "),
+        ("tool_use", "toolu_1", "search_catalog", '{"query": "amul taaza"}'),
+    )
+    p = _provider([first, _sse("end_turn", ("text", "Amul Taaza 27 rupaye."))], seen)
+    tools = Tools()
+    out = [t async for t in p.stream("sys", [{"role": "user", "content": "taaza"}], tools)]
+    assert out == ["Ek second. ", "Amul Taaza 27 rupaye."]
+    assert tools.calls == [("search_catalog", {"query": "amul taaza"})]
+    assert seen[0]["tools"] == Tools.definitions
+    second = seen[1]["messages"]
+    assert [m["role"] for m in second] == ["user", "assistant", "user"]
+    assert second[1]["content"][1]["type"] == "tool_use"
+    assert second[2]["content"] == [
+        {"type": "tool_result", "tool_use_id": "toolu_1", "content": '{"results": []}',
+         "is_error": False}
+    ]  # fmt: skip
+
+
+async def test_parallel_calls_answered_in_one_message_in_order() -> None:
+    seen: list[dict[str, Any]] = []
+    first = _sse(
+        "tool_use",
+        ("tool_use", "t1", "search_catalog", '{"query": "atta"}'),
+        ("tool_use", "t2", "search_catalog", '{"query": "doodh"}'),
+    )
+    p = _provider([first, _sse("end_turn", ("text", "ok"))], seen)
+    tools = Tools()
+    _ = [t async for t in p.stream("sys", [{"role": "user", "content": "x"}], tools)]
+    assert [a for _, a in tools.calls] == [{"query": "atta"}, {"query": "doodh"}]
+    assert [r["tool_use_id"] for r in seen[1]["messages"][2]["content"]] == ["t1", "t2"]
+
+
+async def test_truncated_tool_input_is_not_run() -> None:
+    body = _sse("max_tokens", ("tool_use", "t1", "search_catalog", '{"query": "at'))
+    tools = Tools()
+    _ = [
+        t
+        async for t in _provider([body], []).stream("s", [{"role": "user", "content": "x"}], tools)
+    ]
+    assert tools.calls == []
+
+
+async def test_runaway_tool_loop_stops() -> None:
+    body = _sse("tool_use", ("tool_use", "t", "search_catalog", '{"query": "x"}'))
+    with pytest.raises(ToolLoopError):
+        async for _ in _provider([body], []).stream(
+            "s", [{"role": "user", "content": "x"}], Tools()
+        ):
             pass
