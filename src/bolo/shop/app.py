@@ -104,7 +104,10 @@ class TraceIn(BaseModel):
     turn_no: int = Field(ge=0, le=10_000)
     interrupted: bool = False
     # ms since speech_end; a few stages can start before it (preemptive generation).
-    marks: dict[Stage, Annotated[float, Field(ge=-60_000, le=600_000)]]
+    # At least two stages, or the trace yields no span and only inflates the sample count.
+    marks: Annotated[
+        dict[Stage, Annotated[float, Field(ge=-60_000, le=600_000)]], Field(min_length=2)
+    ]
 
 
 class SpanSummary(BaseModel):

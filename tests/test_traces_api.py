@@ -27,13 +27,18 @@ async def test_trace_validation_and_auth(shop: httpx.AsyncClient) -> None:
         {"call_id": "c", "turn_no": 1, "marks": {"lunch": 5}},
         {"call_id": "c", "turn_no": 1, "marks": {"speech_end": 0, "playout_start": 10**7}},
         {"call_id": "", "turn_no": 1, "marks": {}},
-        {"call_id": "c", "turn_no": -1, "marks": {}},
+        {"call_id": "c", "turn_no": -1, "marks": {"speech_end": 0, "end_of_turn": 1}},
+        {"call_id": "c", "turn_no": 1, "marks": {}},
+        {"call_id": "c", "turn_no": 1, "marks": {"speech_end": 0}},
     ]
     for body in bad:
         assert (await shop.post("/traces", json=body)).status_code == 422, body
     anon = httpx.AsyncClient(transport=shop._transport, base_url="http://shop")
     assert (
-        await anon.post("/traces", json={"call_id": "c", "turn_no": 1, "marks": {}})
+        await anon.post(
+            "/traces",
+            json={"call_id": "c", "turn_no": 1, "marks": {"speech_end": 0, "end_of_turn": 9}},
+        )
     ).status_code == 401
     assert (await anon.get("/latency")).status_code == 401
 
