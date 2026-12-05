@@ -19,6 +19,7 @@ from bolo.dialogue.speech import speakable
 from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
 from bolo.llm.chunker import phrases
 from bolo.observability.trace import TurnTrace
+from bolo.pipeline.fillers import FillerCache
 from bolo.pipeline.stages import AudioOut, SttStream, TraceSink, Tts, Vad
 from bolo.turns.backchannel import is_backchannel, should_interrupt
 
@@ -46,6 +47,8 @@ class Conversation:
         greeting: str | None = None,
         on_caller_turn: Callable[[], None] | None = None,
         sink: TraceSink | None = None,
+        fillers: FillerCache | None = None,
+        filler_after: float = 0.3,  # Roughly LLM 150 + TTS 100 + playout 20 ms.
     ) -> None:
         self.call_id = call_id
         self.system = system
@@ -54,6 +57,8 @@ class Conversation:
         self.greeting = greeting
         self.on_caller_turn = on_caller_turn  # e.g. OrderSession.caller_turn
         self.sink = sink
+        self.fillers, self.filler_after = fillers, filler_after
+        self._previous_filler = False
         self.history: list[ChatTurn] = []
         self._turns: asyncio.Queue[tuple[str, TurnTrace] | None] = asyncio.Queue(TURN_QUEUE)
         self._turn_no = 0
@@ -160,7 +165,7 @@ class Conversation:
             if self.on_caller_turn:
                 self.on_caller_turn()
             self.history.append({"role": "user", "content": text})
-            heard = await self._speak(self._think(trace), trace)
+            heard = await self._speak(self._think(trace), trace, allow_filler=True)
             # Models reject empty assistant turns; "..." keeps the history well-formed.
             self.history.append({"role": "assistant", "content": heard or "..."})
             if self.sink:
@@ -168,11 +173,15 @@ class Conversation:
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
 
-    async def _speak(self, tokens: AsyncGenerator[str], trace: TurnTrace) -> str:
+    async def _speak(
+        self, tokens: AsyncGenerator[str], trace: TurnTrace, *, allow_filler: bool = False
+    ) -> str:
         """Speaks a reply as a cancellable task; returns only what reached the caller."""
         heard: list[str] = []
         self._reply_trace = trace
-        self._reply = asyncio.create_task(self._say(tokens, trace, heard))
+        self._reply = asyncio.create_task(
+            self._say(tokens, trace, heard, allow_filler=allow_filler)
+        )
         try:
             await self._reply
         except asyncio.CancelledError:
@@ -194,11 +203,31 @@ class Conversation:
             log.exception("call %s turn %s: LLM failed", self.call_id, trace.turn_no)
             yield f" {FALLBACK}"
 
-    async def _say(self, tokens: AsyncGenerator[str], trace: TurnTrace, heard: list[str]) -> None:
+    async def _say(
+        self,
+        tokens: AsyncGenerator[str],
+        trace: TurnTrace,
+        heard: list[str],
+        *,
+        allow_filler: bool = False,
+    ) -> None:
         """Speaks a token stream phrase by phrase. A phrase joins `heard` once its first audio
         reaches playout, so after a barge-in the history holds only what the caller heard."""
         phrase_q: asyncio.Queue[str | None] = asyncio.Queue(PHRASE_QUEUE)
         audio_q: asyncio.Queue[tuple[int, str, bytes] | None] = asyncio.Queue(AUDIO_QUEUE)
+        playout = asyncio.Lock()
+        filler_task: asyncio.Task[None] | None = None
+        use_filler = allow_filler and not self._previous_filler and self.fillers is not None
+        if allow_filler:
+            self._previous_filler = False
+
+        async def fill() -> None:
+            await asyncio.sleep(self.filler_after)
+            async with playout:
+                assert self.fillers is not None
+                self._previous_filler = True
+                for audio in self.fillers.next():
+                    await self.audio_out.play(audio)
 
         async def chunk() -> None:
             # Close the token stream explicitly too (and with it the provider's HTTP stream)
@@ -225,15 +254,25 @@ class Conversation:
             # shortcut: a phrase counts as heard once it starts playing, even if cut mid-way;
             # word-level truth needs playout timestamps from the transport (BL-07).
             playing = 0
-            while (item := await audio_q.get()) is not None:
-                n, phrase, audio = item
-                if n != playing:
-                    playing = n
-                    heard.append(phrase)
-                trace.mark("playout_start")
-                await self.audio_out.play(audio)
+            try:
+                while (item := await audio_q.get()) is not None:
+                    async with playout:
+                        # Acquiring the lock lets an active filler finish before the answer.
+                        if filler_task:
+                            filler_task.cancel()
+                        n, phrase, audio = item
+                        if n != playing:
+                            playing = n
+                            heard.append(phrase)
+                        trace.mark("playout_start")
+                        await self.audio_out.play(audio)
+            finally:
+                if filler_task:
+                    filler_task.cancel()
 
         async with asyncio.TaskGroup() as tg:
+            if use_filler:
+                filler_task = tg.create_task(fill())
             tg.create_task(chunk())
             tg.create_task(voice())
             tg.create_task(play())
