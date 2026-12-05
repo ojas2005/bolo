@@ -6,6 +6,7 @@ import psycopg
 import pytest
 
 from bolo.shop.app import create_app
+from bolo.shop.db import drop_all
 
 DB_URL = os.environ.get("BOLO_TEST_DATABASE_URL")
 TOKEN = "test-token"
@@ -17,9 +18,7 @@ async def shop() -> AsyncIterator[httpx.AsyncClient]:
     if not DB_URL:
         pytest.skip("set BOLO_TEST_DATABASE_URL to run database tests")
     async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as c:
-        await c.execute(
-            "drop table if exists turn_traces, order_items, orders, customers, products cascade"
-        )
+        await drop_all(c)
     app = create_app(DB_URL, api_token=TOKEN)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)

@@ -123,6 +123,7 @@ async def frames(script: str) -> AsyncIterator[bytes]:
 def conversation(
     llm: FakeLlm, stt: FakeStt, tts: FakeTts, out: FakeOut, **kw: object
 ) -> Conversation:
+    kw.setdefault("notice", None)  # tests opt in to the consent notice (on by default)
     return Conversation(
         call_id="call-1", system="sys", llm=llm, vad=ScriptedVad(), stt=stt, tts=tts,
         audio_out=out, **kw,  # type: ignore[arg-type]

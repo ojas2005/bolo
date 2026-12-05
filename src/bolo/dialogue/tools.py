@@ -1,12 +1,15 @@
 """The ordering tools the LLM calls, backed by the order state machine and the shop API."""
 
 import json
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from bolo.dialogue.order import Fulfilment, OrderDraft, OrderSession, Product, ToolError
+from bolo.llm.base import ChatTurn
 
 
 class ShopClient(Protocol):
@@ -58,6 +61,29 @@ class HttpShopClient:
         r.raise_for_status()
         order_id: int = r.json()["id"]
         return order_id
+
+    async def record_call(
+        self,
+        call_id: str,
+        started_at: datetime,
+        ended_at: datetime,
+        transcript: Sequence[ChatTurn],
+        notice_played: bool,
+        order_id: int | None = None,
+    ) -> None:
+        """Saves a finished call; the backend deletes it after 30 days (BL-31)."""
+        r = await self._http.post(
+            "/calls",
+            json={
+                "call_id": call_id,
+                "started_at": started_at.isoformat(),
+                "ended_at": ended_at.isoformat(),
+                "notice_played": notice_played,
+                "order_id": order_id,
+                "transcript": list(transcript),
+            },
+        )
+        r.raise_for_status()
 
 
 # --- tool inputs --------------------------------------------------------------------------------

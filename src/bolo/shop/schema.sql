@@ -53,3 +53,16 @@ create table if not exists turn_traces (
 );
 
 create index if not exists turn_traces_created_at on turn_traces (created_at desc);
+
+-- One row per call (BL-31). The transcript is personal data: the retention job deletes
+-- rows 30 days after the call started.
+create table if not exists calls (
+    id text primary key,
+    started_at timestamptz not null,
+    ended_at timestamptz not null,
+    notice_played boolean not null,
+    order_id integer references orders on delete set null,
+    transcript jsonb not null
+);
+
+create index if not exists calls_started_at on calls (started_at);
