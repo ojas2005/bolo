@@ -1,4 +1,67 @@
 <!doctype html>
-<meta charset="utf-8">
-<title>Bolo orders</title>
-<p>Dashboard UI coming soon.</p>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="description" content="Incoming, packed and completed Bolo phone orders for your shop.">
+    <title>Bolo orders</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to orders</a>
+    <header class="header">
+      <h1 class="brand"><span class="wordmark">Bolo</span><span class="brand-sep" aria-hidden="true">/</span><span class="brand-context">Orders</span></h1>
+      <div id="shop-controls" class="header-controls" hidden>
+        <span id="connection" class="connection" role="status">Connecting…</span>
+        <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+        <button id="logout" class="quiet" type="button">Sign out</button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div id="loading" class="loading" role="status">
+        <p class="sr-only">Loading your orders…</p>
+        <div class="board" aria-hidden="true">
+          <div class="lane skeleton"><div class="skeleton-slip"></div><div class="skeleton-slip"></div></div>
+          <div class="lane skeleton"><div class="skeleton-slip"></div></div>
+          <div class="lane skeleton"><div class="skeleton-slip"></div></div>
+        </div>
+      </div>
+      <section id="login" class="login" aria-labelledby="login-title" hidden>
+        <h2 id="login-title">Sign in to your shop</h2>
+        <p class="login-hint">Use the shop token from your Bolo setup.</p>
+        <form id="login-form">
+          <label for="token">Shop token</label>
+          <input id="token" name="token" type="password" autocomplete="current-password" required maxlength="200" aria-describedby="login-error">
+          <p id="login-error" class="error-text" role="alert"></p>
+          <button id="login-submit" class="primary" type="submit">Sign in</button>
+        </form>
+      </section>
+      <div id="sync-error" class="notice" hidden>
+        <p id="sync-message" role="alert"></p>
+        <button id="retry" type="button">Retry</button>
+      </div>
+      <section id="dashboard" aria-label="Order board" hidden>
+        <p id="action-error" class="notice error-text" role="alert" hidden></p>
+        <div class="board">
+          <section class="lane lane-new" aria-labelledby="new-title">
+            <h2 id="new-title" class="lane-title" tabindex="-1">New <span id="new-count" class="count">0</span></h2>
+            <div id="new-orders" class="orders"></div>
+          </section>
+          <section class="lane" aria-labelledby="packed-title">
+            <h2 id="packed-title" class="lane-title" tabindex="-1">Packed <span id="packed-count" class="count">0</span></h2>
+            <div id="packed-orders" class="orders"></div>
+          </section>
+          <section class="lane lane-done" aria-labelledby="done-title">
+            <h2 id="done-title" class="lane-title" tabindex="-1">Done <span id="done-count" class="count">0</span></h2>
+            <div id="done-orders" class="orders"></div>
+          </section>
+        </div>
+      </section>
+      <p id="announcements" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+      <noscript><p class="notice">Enable JavaScript to sign in and manage orders.</p></noscript>
+    </main>
+  </body>
+</html>
