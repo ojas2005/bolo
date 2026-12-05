@@ -1,0 +1,35 @@
+create table if not exists products (
+    id serial primary key,
+    name text not null,
+    brand text,
+    category text not null,
+    size text not null,
+    price_paise integer not null check (price_paise > 0),
+    in_stock boolean not null default true
+);
+
+create table if not exists customers (
+    id serial primary key,
+    phone text not null unique,
+    name text,
+    address text
+);
+
+create table if not exists orders (
+    id integer generated always as identity (start with 1001) primary key,
+    customer_id integer not null references customers,
+    status text not null default 'confirmed'
+        check (status in ('confirmed', 'packed', 'delivered', 'cancelled')),
+    fulfilment text not null check (fulfilment in ('delivery', 'pickup')),
+    payment text not null check (payment in ('cash', 'upi')),
+    total_paise integer not null,
+    created_at timestamptz not null default now()
+);
+
+create table if not exists order_items (
+    order_id integer not null references orders on delete cascade,
+    product_id integer not null references products,
+    qty integer not null check (qty > 0),
+    price_paise integer not null,
+    primary key (order_id, product_id)
+);
