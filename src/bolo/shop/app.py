@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
@@ -14,6 +14,7 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from bolo.config import Settings
 from bolo.shop.db import init_db
+from bolo.shop.search import parse, quantity_in_base, size_in_base
 
 OrderStatus = Literal["confirmed", "packed", "delivered", "cancelled"]
 
@@ -36,6 +37,21 @@ class Product(BaseModel):
     size: str
     price_paise: int
     in_stock: bool
+
+
+class SearchHit(Product):
+    score: float
+
+
+class SearchQuantity(BaseModel):
+    amount: float
+    unit: str | None
+
+
+class SearchResult(BaseModel):
+    query: str
+    quantity: SearchQuantity | None
+    results: list[SearchHit]
 
 
 class CustomerIn(BaseModel):
@@ -119,14 +135,38 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             "select * from products where %(c)s::text is null or category = %(c)s order by id",
             {"c": category},
         )
-        return [Product(**r) for r in await cur.fetchall()]
+        return [Product.model_validate(r) for r in await cur.fetchall()]
+
+    @app.get("/products/search")
+    async def search_products(
+        db: Conn, q: Annotated[str, Query(min_length=1, max_length=200)], limit: int = 5
+    ) -> SearchResult:
+        parsed = parse(q)
+        cur = await db.execute(
+            "select *, 1 - (%(q)s <<-> search_terms) as score from products"
+            " where in_stock order by %(q)s <<-> search_terms, id limit 20",
+            {"q": parsed.text or q},
+        )
+        rows = await cur.fetchall()
+        want = quantity_in_base(parsed.quantity) if parsed.quantity else None
+        for r in rows:
+            # "paanch kilo atta": prefer the 5 kg pack among equally good name matches.
+            if want and size_in_base(r["size"]) == want:
+                r["score"] += 0.05
+        rows.sort(key=lambda r: -r["score"])
+        qty = parsed.quantity
+        return SearchResult(
+            query=parsed.text,
+            quantity=SearchQuantity(amount=qty.amount, unit=qty.unit) if qty else None,
+            results=[SearchHit(**r) for r in rows[: max(1, min(limit, 20))]],
+        )
 
     @app.get("/products/{product_id}")
     async def get_product(db: Conn, product_id: int) -> Product:
         cur = await db.execute("select * from products where id = %s", (product_id,))
         if not (row := await cur.fetchone()):
             raise HTTPException(404, "product not found")
-        return Product(**row)
+        return Product.model_validate(row)
 
     @app.put("/customers/{phone}")
     async def upsert_customer(db: Conn, phone: Phone, body: CustomerIn) -> Customer:

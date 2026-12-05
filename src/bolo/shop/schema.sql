@@ -1,3 +1,5 @@
+create extension if not exists pg_trgm;
+
 create table if not exists products (
     id serial primary key,
     name text not null,
@@ -5,8 +7,14 @@ create table if not exists products (
     category text not null,
     size text not null,
     price_paise integer not null check (price_paise > 0),
-    in_stock boolean not null default true
+    in_stock boolean not null default true,
+    aliases text[] not null default '{}',
+    -- lowercased name, brand and aliases, filled on insert; what fuzzy search matches against
+    search_terms text not null default ''
 );
+
+-- GiST (not GIN) so search can order by the <<-> distance operator straight from the index.
+create index if not exists products_search_trgm on products using gist (search_terms gist_trgm_ops);
 
 create table if not exists customers (
     id serial primary key,

@@ -13,10 +13,14 @@ async def init_db(conn: AsyncConnection[dict[str, Any]]) -> None:
     row = await cur.fetchone()
     if row and row["n"] == 0:
         items = json.loads(pkg.joinpath("catalog.json").read_text())
+        for it in items:
+            it["search_terms"] = " ".join([it["name"], it["brand"] or "", *it["aliases"]]).lower()
         async with conn.cursor() as c:
             await c.executemany(
-                "insert into products (name, brand, category, size, price_paise)"
-                " values (%(name)s, %(brand)s, %(category)s, %(size)s, %(price_paise)s)",
+                "insert into products"
+                " (name, brand, category, size, price_paise, aliases, search_terms)"
+                " values (%(name)s, %(brand)s, %(category)s, %(size)s, %(price_paise)s,"
+                " %(aliases)s, %(search_terms)s)",
                 items,
             )
     await conn.commit()
