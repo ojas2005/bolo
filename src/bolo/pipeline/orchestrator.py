@@ -251,7 +251,13 @@ class Conversation:
         heard = self._interim or " ".join(self._finals)
         if self._agent_busy() and should_interrupt(self._speech_frames * FRAME_MS, heard):
             assert self._reply is not None
-            self._reply.cancel()
+            reply = self._reply
+            if self._reply_trace:  # before the wait: the reply's cleanup clears the reference
+                self._reply_trace.interrupted = True
+            reply.cancel()
+            # Let LLM, TTS and playout unwind before clearing, or a chunk already on its way
+            # can still be played after clear(); this takes a few loop ticks, not real time.
+            await asyncio.wait([reply])
             await self._cancel_preempt()
             try:
                 await self.audio_out.clear()
@@ -259,8 +265,6 @@ class Conversation:
                 self._output_failed = True
                 log.exception("call %s: audio output clear failed", self.call_id)
                 raise
-            if self._reply_trace:
-                self._reply_trace.interrupted = True
 
     async def _listen(self) -> None:
         async for t in self.stt.results():
@@ -503,6 +507,8 @@ class Conversation:
             n = 0
             while (phrase := await phrase_q.get()) is not None:
                 n += 1
+                # A retry restarts the phrase even if part of it already played: hearing its
+                # start twice beats ending the call over one TTS hiccup.
                 for attempt in range(2):
                     try:
                         async for audio in self.tts.synthesize(phrase):
