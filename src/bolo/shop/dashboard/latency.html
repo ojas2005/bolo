@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="description" content="Per-stage latency of Bolo's voice pipeline, p50 and p90 against the budget.">
+    <title>Bolo latency</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./latency.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to latency</a>
+    <header class="header">
+      <h1 class="brand"><span class="wordmark">Bolo</span><span class="brand-sep" aria-hidden="true">/</span><span class="brand-context">Latency</span></h1>
+      <a class="quiet-link" href="./">Orders</a>
+    </header>
+    <main id="main" class="latency" tabindex="-1">
+      <p id="status" class="notice" role="status" hidden></p>
+      <section id="report" aria-labelledby="hero-label" hidden>
+        <div class="hero">
+          <p id="hero-label" class="hero-label">Voice to voice, median</p>
+          <p class="hero-value"><span id="hero-p50">–</span><span class="hero-unit">ms</span></p>
+          <p id="hero-meta" class="hero-meta"></p>
+        </div>
+        <table class="spans">
+          <caption class="sr-only">Latency per pipeline stage over recent turns</caption>
+          <thead>
+            <tr><th scope="col">Stage</th><th scope="col" class="num">p50</th><th scope="col" class="num">p90</th><th scope="col" class="num">Budget</th><th scope="col" class="bar-col"><span class="sr-only">p50 against budget</span></th></tr>
+          </thead>
+          <tbody id="span-rows"></tbody>
+        </table>
+        <p class="footnote">Server-side spans, from the caller going quiet to the first agent audio leaving. The 500 ms target includes about 30 ms of inbound network the server can't see, so voice to voice is held to 470 ms here.</p>
+      </section>
+    </main>
+  </body>
+</html>
