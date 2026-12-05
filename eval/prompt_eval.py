@@ -3,11 +3,14 @@
 Reports average words per agent reply (target: under 15) and any amount not spoken as rupees,
 plus whether each call ended with the expected order. Calls the Claude API: costs money.
 
-    BOLO_DATABASE_URL=postgresql://localhost/bolo_eval uv run python eval/prompt_eval.py
+    BOLO_EVAL_DATABASE_URL=postgresql://localhost/bolo_eval uv run python eval/prompt_eval.py
+
+The eval database is wiped on every run, so it must be its own database.
 Credentials: BOLO_LLM_API_KEY in .env, else the Anthropic SDK's own lookup (ANTHROPIC_API_KEY).
 """
 
 import asyncio
+import os
 import statistics
 import sys
 
@@ -91,11 +94,14 @@ async def run_call(
 ) -> tuple[list[str], OrderSession]:
     session = OrderSession("+919876543210")
     tools = OrderTools(session, shop)
-    history: list[ChatTurn] = []
+    # The pipeline plays the greeting itself; the model sees it as its own first turn.
+    history: list[ChatTurn] = [
+        {"role": "user", "content": "(call connected)"},
+        {"role": "assistant", "content": greeting(SHOP)},
+    ]
     replies: list[str] = []
-    for i, line in enumerate(lines):
-        content = f"(Agent already said: {greeting(SHOP)})\n{line}" if i == 0 else line
-        history.append({"role": "user", "content": content})
+    for line in lines:
+        history.append({"role": "user", "content": line})
         reply = "".join([t async for t in llm.stream(system_prompt(SHOP), history, tools)])
         history.append({"role": "assistant", "content": reply or "..."})
         replies.append(reply)
@@ -107,7 +113,10 @@ async def run_call(
 
 async def main() -> int:
     settings = Settings()
-    url = settings.database_url
+    url = os.environ.get("BOLO_EVAL_DATABASE_URL")
+    if not url or url == settings.database_url:
+        print("Set BOLO_EVAL_DATABASE_URL to a throwaway database (it is wiped each run).")
+        return 2
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as c:
         await c.execute("drop table if exists order_items, orders, customers, products cascade")
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
