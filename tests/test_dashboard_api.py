@@ -67,7 +67,9 @@ async def live_server() -> AsyncIterator[str]:
     if not DB_URL:
         pytest.skip("set BOLO_TEST_DATABASE_URL to run database tests")
     async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as c:
-        await c.execute("drop table if exists order_items, orders, customers, products cascade")
+        await c.execute(
+            "drop table if exists turn_traces, order_items, orders, customers, products cascade"
+        )
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

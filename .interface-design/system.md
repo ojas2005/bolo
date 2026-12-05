@@ -62,6 +62,7 @@ One hue family (neutral), lightness shifts only. One accent.
 - **Inputs:** 44px, radius 8, `--well` fill, inset 1px `--rule-strong`; focus inset `--ink-3` plus a 3px `--rule` halo; invalid inset `--sindoor`.
 - **Empty lane:** centred 13 ink-3 with a 14/500 ink-2 line above. **Loading:** placeholder slips that fade between .55 and 1 opacity.
 - **Sign-in:** a bare form, max 360px wide, centred. No card.
+- **Latency page** (`latency.html`, developer-facing): max 760px. One focal number (voice-to-voice p50, 56/650, haldi when over budget) with a 14px ink-3 meta line, then a slip-surface table: stage, p50 (ink, haldi + 600 when over budget), p90 and budget (ink-3), and a 4px hairline bar whose fill is p50 ÷ budget (ink-3, haldi when over). The total row sits under a dashed rule. Bars hide below 640px. Linked from nowhere on the shopkeeper's page; its header has a quiet "Orders" link back.
 
 ## Motion
 

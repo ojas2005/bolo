@@ -17,7 +17,9 @@ async def shop() -> AsyncIterator[httpx.AsyncClient]:
     if not DB_URL:
         pytest.skip("set BOLO_TEST_DATABASE_URL to run database tests")
     async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as c:
-        await c.execute("drop table if exists order_items, orders, customers, products cascade")
+        await c.execute(
+            "drop table if exists turn_traces, order_items, orders, customers, products cascade"
+        )
     app = create_app(DB_URL, api_token=TOKEN)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
