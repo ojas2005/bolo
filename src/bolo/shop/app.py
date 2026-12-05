@@ -143,8 +143,8 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
     ) -> SearchResult:
         parsed = parse(q)
         cur = await db.execute(
-            "select *, word_similarity(%(q)s, search_terms) as score from products"
-            " where in_stock order by score desc, id limit 20",
+            "select *, 1 - (%(q)s <<-> search_terms) as score from products"
+            " where in_stock order by %(q)s <<-> search_terms, id limit 20",
             {"q": parsed.text or q},
         )
         rows = await cur.fetchall()

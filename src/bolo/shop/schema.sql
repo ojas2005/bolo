@@ -13,7 +13,8 @@ create table if not exists products (
     search_terms text not null default ''
 );
 
-create index if not exists products_search_trgm on products using gin (search_terms gin_trgm_ops);
+-- GiST (not GIN) so search can order by the <<-> distance operator straight from the index.
+create index if not exists products_search_trgm on products using gist (search_terms gist_trgm_ops);
 
 create table if not exists customers (
     id serial primary key,
