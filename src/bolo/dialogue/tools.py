@@ -22,6 +22,9 @@ class HttpShopClient:
         self._http = client or httpx.AsyncClient(base_url=base_url, timeout=2.0)
         self._http.headers["Authorization"] = f"Bearer {token}"
 
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
     async def search(self, query: str) -> dict[str, Any]:
         r = await self._http.get("/products/search", params={"q": query})
         r.raise_for_status()
@@ -156,9 +159,14 @@ class OrderTools:
             return json.dumps(await getattr(self, f"_{name}")(parsed), ensure_ascii=False), False
         except ToolError as e:
             return _err(e.code, e.hint), True
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code >= 500:
+                return _err("backend_unavailable", _DOWN), True
+            detail = e.response.json().get("detail", "") if _is_json(e.response) else ""
+            hint = f"The shop rejected this: {detail}. Tell the caller and fix the order."
+            return _err("order_rejected", hint), True
         except httpx.HTTPError:
-            hint = "The shop system is not responding. Apologise and offer to take a message."
-            return _err("backend_unavailable", hint), True
+            return _err("backend_unavailable", _DOWN), True
 
     async def _search_catalog(self, a: SearchCatalog) -> dict[str, Any]:
         r = await self.shop.search(a.query)
@@ -219,6 +227,13 @@ class OrderTools:
             "lines": lines,
             "total_rupees": _rupees(self.session.total_paise),
         }
+
+
+_DOWN = "The shop system is not responding. Apologise and offer to take a message."
+
+
+def _is_json(r: httpx.Response) -> bool:
+    return str(r.headers.get("content-type", "")).startswith("application/json")
 
 
 def _err(code: str, hint: str) -> str:

@@ -108,3 +108,22 @@ async def test_transfer() -> None:
     t = tools()
     out, err = await call(t, "transfer_to_shopkeeper", reason="wants credit")
     assert not err and t.session.state is CallState.HANDOFF
+
+
+async def test_rejected_order_is_not_reported_as_an_outage() -> None:
+    class RejectingShop(FakeShop):
+        async def place(self, draft: OrderDraft) -> int:
+            req = httpx.Request("POST", "http://shop/orders")
+            resp = httpx.Response(
+                422, json={"detail": "unknown or out-of-stock products: [12]"}, request=req
+            )
+            raise httpx.HTTPStatusError("422", request=req, response=resp)
+
+    t = tools(RejectingShop())
+    await call(t, "add_item", product_id=12, qty=1)
+    await call(t, "start_read_back")
+    await call(t, "accept_read_back")
+    await call(t, "set_fulfilment", mode="pickup", payment="cash")
+    out, err = await call(t, "confirm_order")
+    assert err and out["error"] == "order_rejected" and "out-of-stock" in out["hint"]
+    assert t.session.state is CallState.FULFILMENT  # still fixable and retryable
