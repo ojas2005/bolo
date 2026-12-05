@@ -10,6 +10,8 @@ dependencies = [
     "fastapi>=0.165.1",
     "groq>=1.7.0",
     "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "psycopg[binary,pool]>=3.3.9",
     "pydantic-settings>=2.6",
     "uvicorn>=0.55.0",
@@ -43,3 +45,7 @@ mypy_path = "src"
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime", "onnxruntime.*"]  # ships no type information
+ignore_missing_imports = true

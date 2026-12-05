@@ -1,0 +1,18 @@
+{
+ "sample_rate": 16000,
+ "speech_seconds": [
+  [
+   0.8,
+   2.904
+  ],
+  [
+   4.104,
+   6.282
+  ],
+  [
+   7.482,
+   8.288
+  ]
+ ],
+ "source": "macOS say: Lekha (hi_IN) and Rishi (en_IN); see README.md"
+}

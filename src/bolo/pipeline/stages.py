@@ -21,6 +21,10 @@ class Transcript:
 
 
 class Vad(Protocol):
+    # How long before the returned event it really happened: a VAD only reports speech_end
+    # after its minimum silence, and latency traces must count from when the caller stopped.
+    event_lag_ms: float
+
     def push(self, frame: bytes) -> VadEvent | None:
         """Feed one 20 ms frame; returns an event when speech starts or stops."""
         ...
