@@ -104,7 +104,10 @@ class Conversation:
             await self.stt.send(frame)
 
     def _agent_busy(self) -> bool:
-        return self._reply is not None and not self._reply.done()
+        # A reply already being cancelled isn't busy: frames arriving before it unwinds
+        # must not cancel and clear again.
+        r = self._reply
+        return r is not None and not r.done() and not r.cancelling()
 
     async def _barge_in_if_needed(self) -> None:
         # Measured in frames, not wall time: audio can arrive in bursts.

@@ -1,3 +1,4 @@
+import asyncio
 import time
 
 from bolo.pipeline.stages import VadEvent
@@ -65,3 +66,17 @@ async def test_backchannel_while_the_agent_talks_changes_nothing() -> None:
     assert [m["content"] for m in convo.history if m["role"] == "user"] == ["kuch bhi"]
     assert convo.history[-1] == {"role": "assistant", "content": LONG_REPLY}
     assert len(llm.histories) == 1 and sink.traces[0].interrupted is False
+
+
+async def test_a_burst_of_audio_clears_playout_once() -> None:
+    convo, llm, tts, out, sink, vad, script = setup("ruko ek minute")
+
+    async def bursty():  # type: ignore[no-untyped-def]
+        async for frame in frames(script[:106]):
+            yield frame
+        for ch in script[106:]:  # the interrupting speech arrives as a burst: one loop tick each
+            await asyncio.sleep(0)
+            yield b"S" if ch == "S" else b"."
+
+    await convo.run(bursty())
+    assert len(out.cleared_at) == 1
