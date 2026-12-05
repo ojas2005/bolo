@@ -279,3 +279,16 @@ main.latency { max-width: 760px; padding-top: 40px; }
 }
 .notice a { color: var(--ink); font-weight: 500; text-decoration-color: var(--ink-4); text-underline-offset: 3px; }
 .notice a:hover { text-decoration-color: currentColor; }
+
+/* Messages need the shopkeeper's attention; use the same tray and slip surfaces. */
+.messages { margin-bottom: 16px; }
+.messages .count { color: var(--haldi); }
+.message { display: flex; align-items: center; gap: 16px; padding: 10px 16px 14px; border-radius: 10px; background: var(--slip); box-shadow: var(--lift); }
+.message-details { flex: 1; min-width: 0; }
+.message .phone { display: inline-flex; margin-right: 16px; }
+.message-text { color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.message time { display: inline-block; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .message { align-items: stretch; flex-direction: column; gap: 12px; }
+  .message .primary { width: 100%; }
+}

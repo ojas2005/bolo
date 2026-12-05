@@ -137,7 +137,7 @@ async def test_only_records_older_than_30_days_are_deleted(shop: httpx.AsyncClie
     await _seed_old_and_new(shop)
     assert DB_URL
     async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as c:
-        assert await delete_expired(c) == (1, 1)
+        assert await delete_expired(c) == (1, 1, 0)
     assert await _rows("select id from calls") == [("new",)]
     assert await _rows("select call_id from turn_traces") == [("new",)]
 

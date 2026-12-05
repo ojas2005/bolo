@@ -16,6 +16,9 @@ class ShopClient(Protocol):
     async def search(self, query: str) -> dict[str, Any]: ...
     async def product(self, product_id: int) -> Product | None: ...
     async def place(self, draft: OrderDraft) -> int: ...
+    async def leave_message(
+        self, call_id: str, phone: str, text: str, reason: Literal["caller", "agent_failure"]
+    ) -> None: ...
 
 
 class HttpShopClient:
@@ -53,6 +56,7 @@ class HttpShopClient:
             "/orders",
             json={
                 "phone": draft.phone,
+                "ref": draft.ref,
                 "items": [{"product_id": p, "qty": q} for p, q in draft.lines],
                 "fulfilment": f.mode,
                 "payment": f.payment,
@@ -61,6 +65,18 @@ class HttpShopClient:
         r.raise_for_status()
         order_id: int = r.json()["id"]
         return order_id
+
+    async def leave_message(
+        self,
+        call_id: str,
+        phone: str,
+        text: str,
+        reason: Literal["caller", "agent_failure"] = "caller",
+    ) -> None:
+        r = await self._http.post(
+            "/messages", json={"call_id": call_id, "phone": phone, "text": text, "reason": reason}
+        )
+        r.raise_for_status()
 
     async def record_call(
         self,
@@ -117,6 +133,10 @@ class SetFulfilment(_In):
     address: str | None = Field(default=None, max_length=500)
 
 
+class TakeMessage(_In):
+    text: str = Field(min_length=1, max_length=500, pattern=r"\S")
+
+
 class Transfer(_In):
     reason: str = Field(max_length=300)
 
@@ -143,6 +163,10 @@ _TOOLS: dict[str, tuple[str, type[_In]]] = {
     "confirm_order": (
         "Place the order. Only works after the read-back was accepted and fulfilment is set.",
         _In,
+    ),
+    "take_message": (
+        "Leave a callback message about credit, complaints or a request for a person.",
+        TakeMessage,
     ),
     "transfer_to_shopkeeper": (
         "Hand the call to the shopkeeper when you cannot help or the caller asks for a person.",
@@ -237,6 +261,20 @@ class OrderTools:
     async def _confirm_order(self, _: _In) -> dict[str, Any]:
         order_id = await self.session.confirm(self.shop.place)
         return {"order_id": order_id, "total_rupees": _rupees(self.session.total_paise)}
+
+    async def _take_message(self, a: TakeMessage) -> dict[str, Any]:
+        await self.shop.leave_message(self._call_id(), self.session.phone, a.text, "caller")
+        return {"ok": True}
+
+    def _call_id(self) -> str:
+        if self.session.call_id is None:
+            raise ToolError(
+                "missing_call_id", "The call has no reference; ask the shopkeeper for help."
+            )
+        return self.session.call_id
+
+    async def agent_failure(self, text: str) -> None:
+        await self.shop.leave_message(self._call_id(), self.session.phone, text, "agent_failure")
 
     async def _transfer_to_shopkeeper(self, a: Transfer) -> dict[str, Any]:
         self.session.transfer(a.reason)

@@ -13,17 +13,18 @@ import asyncio
 import logging
 import time
 import unicodedata
-from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any
 
 from bolo.dialogue.prompt import CONSENT_NOTICE
 from bolo.dialogue.speech import speakable
+from bolo.dialogue.tools import OrderTools
 from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
 from bolo.llm.chunker import phrases
 from bolo.observability.trace import TurnTrace
-from bolo.pipeline.fillers import FillerCache
+from bolo.pipeline.fillers import APOLOGY, FillerCache
 from bolo.pipeline.stages import AudioOut, SttStream, TraceSink, Tts, Vad
 from bolo.turns.backchannel import is_backchannel, should_interrupt
 from bolo.turns.end_of_turn import HinglishTurnDetector, TurnDetector
@@ -36,6 +37,10 @@ AUDIO_QUEUE = 25  # TTS chunks waiting for playout (~0.5 s of 20 ms chunks)
 TURN_QUEUE = 4  # caller turns waiting while the agent is still replying
 FRAME_MS = 20
 _DEFAULT_TURN_DETECTOR = HinglishTurnDetector()
+
+
+class _ProviderFailure(Exception):
+    """Stop the active pipeline before playing the emergency line."""
 
 
 class _ConfirmedTools:
@@ -59,6 +64,7 @@ class _Preempt:
     tokens: asyncio.Queue[str | None] = field(default_factory=asyncio.Queue)
     confirmed: asyncio.Event = field(default_factory=asyncio.Event)
     started: bool = False
+    failed: bool = False
     first_token_at: float | None = None
     task: asyncio.Task[None] = field(init=False)
 
@@ -85,6 +91,7 @@ class Conversation:
         greeting: str | None = None,
         notice: str | None = CONSENT_NOTICE,
         on_caller_turn: Callable[[], None] | None = None,
+        on_failure: Callable[[str], Awaitable[None]] | None = None,
         sink: TraceSink | None = None,
         fillers: FillerCache | None = None,
         filler_after: float = 0.3,  # Roughly LLM 150 + TTS 100 + playout 20 ms.
@@ -97,6 +104,13 @@ class Conversation:
         self.system = system
         self.llm, self.vad, self.stt, self.tts, self.audio_out = llm, vad, stt, tts, audio_out
         self.tools = tools
+        if isinstance(tools, OrderTools):
+            tools.session.call_id = call_id
+            on_failure = on_failure or tools.agent_failure
+        self.on_failure = on_failure
+        self._llm_failures = 0
+        self._tts_failed = False
+        self._output_failed = False
         self.greeting = greeting
         self.notice = notice
         self.notice_played = False  # for the call record: the notice was heard in full
@@ -128,6 +142,55 @@ class Conversation:
         self._reply_trace: TurnTrace | None = None
 
     async def run(self, audio_in: AsyncIterator[bytes]) -> None:
+        try:
+            await self._run(audio_in)
+        except Exception:
+            log.exception("call %s: pipeline failed; ending with a callback", self.call_id)
+            # The task group has cancelled and joined the providers before emergency playout.
+            if not self._output_failed:
+                try:
+                    await self.audio_out.clear()
+                    await self._apologize()
+                except Exception:
+                    log.exception("call %s: emergency playout failed", self.call_id)
+            if self.on_failure:
+                try:
+                    last = next(
+                        (m["content"] for m in reversed(self.history) if m["role"] == "user"), ""
+                    )
+                    await self.on_failure(
+                        ("Call interrupted by a provider failure. Please call back. " + last)[:500]
+                    )
+                except Exception:
+                    log.exception("call %s: callback message could not be saved", self.call_id)
+
+    async def _apologize(self) -> None:
+        if not self._tts_failed:
+            try:
+                async for audio in self.tts.synthesize(APOLOGY):
+                    await self._play(audio)
+                self.history.append({"role": "assistant", "content": APOLOGY})
+                return
+            except Exception:
+                if self._output_failed:
+                    raise
+                log.exception("call %s: apology TTS failed; using cached audio", self.call_id)
+        if self.fillers and self.fillers.apology:
+            for audio in self.fillers.apology:
+                await self._play(audio)
+            self.history.append({"role": "assistant", "content": APOLOGY})
+        else:
+            log.error("call %s: no cached apology available", self.call_id)
+
+    async def _play(self, audio: bytes) -> None:
+        try:
+            await self.audio_out.play(audio)
+        except Exception:
+            self._output_failed = True
+            log.exception("call %s: audio output failed", self.call_id)
+            raise
+
+    async def _run(self, audio_in: AsyncIterator[bytes]) -> None:
         """Runs until the caller's audio ends (hang-up), then finishes the reply in progress."""
         try:
             async with asyncio.TaskGroup() as tg:
@@ -146,8 +209,13 @@ class Conversation:
                 self._end_task.cancel()
                 await asyncio.gather(self._end_task, return_exceptions=True)
             await self._cancel_preempt()
-        if self._background:
-            await asyncio.gather(*self._background, return_exceptions=True)
+            if not self._input_closed:
+                try:
+                    await self.stt.close()
+                except Exception:
+                    log.exception("call %s: STT close failed", self.call_id)
+            if self._background:
+                await asyncio.gather(*self._background, return_exceptions=True)
 
     # --- caller side ---------------------------------------------------------------------
 
@@ -185,7 +253,12 @@ class Conversation:
             assert self._reply is not None
             self._reply.cancel()
             await self._cancel_preempt()
-            await self.audio_out.clear()
+            try:
+                await self.audio_out.clear()
+            except Exception:
+                self._output_failed = True
+                log.exception("call %s: audio output clear failed", self.call_id)
+                raise
             if self._reply_trace:
                 self._reply_trace.interrupted = True
 
@@ -251,7 +324,7 @@ class Conversation:
                     preempt.tokens.put_nowait(token)
         except Exception:
             log.exception("call %s turn %s: LLM failed", self.call_id, preempt.trace.turn_no)
-            preempt.tokens.put_nowait(f" {FALLBACK}")
+            preempt.failed = True
         finally:
             preempt.tokens.put_nowait(None)
 
@@ -262,6 +335,11 @@ class Conversation:
                 # must not make a fresh reply's trace look faster than it was.
                 preempt.trace.mark("llm_first_token", at=preempt.first_token_at)
             yield token
+        if preempt.failed:
+            self._llm_failed()
+            yield f" {FALLBACK}"
+        else:
+            self._llm_failures = 0
 
     def _end_turn_if_ready(self) -> None:
         self._cancel_end_turn()
@@ -376,7 +454,15 @@ class Conversation:
                     yield token
         except Exception:
             log.exception("call %s turn %s: LLM failed", self.call_id, trace.turn_no)
+            self._llm_failed()
             yield f" {FALLBACK}"
+        else:
+            self._llm_failures = 0
+
+    def _llm_failed(self) -> None:
+        self._llm_failures += 1
+        if self._llm_failures >= 2:
+            raise _ProviderFailure("LLM failed twice in a row")
 
     async def _say(
         self,
@@ -402,7 +488,7 @@ class Conversation:
                 assert self.fillers is not None
                 self._previous_filler = True
                 for audio in self.fillers.next():
-                    await self.audio_out.play(audio)
+                    await self._play(audio)
 
         async def chunk() -> None:
             # Close the token stream explicitly too (and with it the provider's HTTP stream)
@@ -417,12 +503,17 @@ class Conversation:
             n = 0
             while (phrase := await phrase_q.get()) is not None:
                 n += 1
-                try:
-                    async for audio in self.tts.synthesize(phrase):
-                        trace.mark("tts_first_audio")
-                        await audio_q.put((n, phrase, audio))
-                except Exception:  # one bad phrase shouldn't end the call (BL-32: fallbacks)
-                    log.exception("call %s: TTS failed for %r", self.call_id, phrase)
+                for attempt in range(2):
+                    try:
+                        async for audio in self.tts.synthesize(phrase):
+                            trace.mark("tts_first_audio")
+                            await audio_q.put((n, phrase, audio))
+                        break
+                    except Exception:
+                        log.exception("call %s: TTS attempt %d failed", self.call_id, attempt + 1)
+                        if attempt == 1:
+                            self._tts_failed = True
+                            raise _ProviderFailure("TTS failed after retry") from None
             await audio_q.put(None)
 
         async def play() -> None:
@@ -440,7 +531,7 @@ class Conversation:
                             playing = n
                             heard.append(phrase)
                         trace.mark("playout_start")
-                        await self.audio_out.play(audio)
+                        await self._play(audio)
             finally:
                 if filler_task:
                     filler_task.cancel()

@@ -13,7 +13,7 @@ from bolo.llm import ChatTurn, ToolRunner
 from bolo.llm.base import KEEPALIVE_S
 from bolo.llm.claude import ClaudeProvider
 from bolo.llm.groq import GroqProvider
-from bolo.pipeline.fillers import FillerCache
+from bolo.pipeline.fillers import APOLOGY, FillerCache
 from bolo.pipeline.warmup import warm_up
 from tests.test_orchestrator import FakeLlm, FakeOut, FakeStt, FakeTts, Sink, conversation, frames
 
@@ -81,7 +81,7 @@ async def test_warm_up_returns_the_filler_cache_and_warms_the_llm() -> None:
     llm, tts = FakeLlm([]), FakeTts()
     cache = await warm_up(llm, tts, filler_texts=("Haan ji.",))
     assert isinstance(cache, FillerCache) and llm.warmed
-    assert tts.phrases == ["Haan ji."]
+    assert tts.phrases == [APOLOGY, "Haan ji."]
 
 
 async def test_a_provider_failing_to_warm_never_blocks_the_call(caplog: Any) -> None:

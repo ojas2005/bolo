@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const orders = new Map();
+const messages = new Map();
+const pendingMessages = new Set();
 const seen = new Set();
 const pending = new Map();
 const highlights = new Map();
@@ -68,6 +70,10 @@ function showLogin(message = '') {
   reloadQueued = false;
   hydrated = false;
   orders.clear();
+  messages.clear();
+  pendingMessages.clear();
+  $('message-list').replaceChildren();
+  $('messages').hidden = true;
   seen.clear();
   pending.clear();
   for (const timer of highlights.values()) clearTimeout(timer);
@@ -141,11 +147,23 @@ function reloadOrders() {
   const currentSession = session;
   // Keep updates received while this snapshot is in flight, including new ids.
   const before = new Map(orders);
+  const beforeMessages = new Map(messages);
   $('retry').disabled = true;
   loadTask = (async () => {
     try {
-      const snapshot = await request('/orders');
+      const [snapshot, messageSnapshot] = await Promise.all([
+        request('/orders'), request('/messages?handled=false'),
+      ]);
       if (currentSession !== session) return;
+      const nextMessages = new Map(messageSnapshot.map((message) => [
+        message.id, messages.get(message.id)?.handled ? messages.get(message.id) : message,
+      ]));
+      for (const [id, message] of messages) {
+        if (beforeMessages.get(id) !== message) nextMessages.set(id, message);
+      }
+      messages.clear();
+      for (const [id, message] of nextMessages) messages.set(id, message);
+      renderMessages();
       announce(snapshot);
       const next = new Map(snapshot.map((order) => [order.id, newer(orders.get(order.id), order)]));
       for (const [id, order] of orders) {
@@ -211,6 +229,18 @@ function connect() {
       void reloadOrders();
     }
   });
+  source.addEventListener('message', (event) => {
+    if (stream !== source) return;
+    try {
+      const message = JSON.parse(event.data);
+      if (!Number.isSafeInteger(message.id) || typeof message.handled !== 'boolean') {
+        throw new Error('Invalid message event');
+      }
+      mergeMessage(message);
+    } catch {
+      void reloadOrders();
+    }
+  });
   source.addEventListener('error', () => {
     if (stream !== source) return;
     setConnection(false);
@@ -222,6 +252,66 @@ function connect() {
       }, 3000);
     }
   });
+}
+
+function mergeMessage(message) {
+  // Handling is final: a late create event must not resurrect a completed message.
+  if (!messages.get(message.id)?.handled) messages.set(message.id, message);
+  renderMessages();
+}
+
+function renderMessages() {
+  const hadFocus = $('messages').contains(document.activeElement);
+  const focusKey = document.activeElement?.dataset.messageFocus;
+  const list = [...messages.values()].filter((message) => !message.handled)
+    .sort((a, b) => a.id - b.id);
+  $('messages').hidden = list.length === 0;
+  $('messages-count').textContent = list.length;
+  $('message-list').replaceChildren(...list.map((message) => {
+    const article = node('article', 'message');
+    const details = node('div', 'message-details');
+    const phone = node('a', 'phone', String(message.phone).replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2'));
+    phone.href = `tel:${String(message.phone).replace(/[^+\d]/g, '')}`;
+    phone.dataset.messageFocus = `${message.id}-phone`;
+    const placed = new Date(message.created_at);
+    const time = node('time', 'meta', `${indiaDate.format(placed)}, ${indiaTime.format(placed).toLowerCase()}`);
+    time.dateTime = message.created_at;
+    details.append(phone, time, node('p', 'message-text', message.text));
+    const button = node('button', 'primary', pendingMessages.has(message.id) ? 'Saving…' : 'Done');
+    button.type = 'button';
+    button.disabled = pendingMessages.has(message.id);
+    button.dataset.messageFocus = `${message.id}-done`;
+    button.setAttribute('aria-label', `Done with message from ${message.phone}`);
+    button.addEventListener('click', () => handleMessage(message.id));
+    article.append(details, button);
+    return article;
+  }));
+  if (hadFocus) {
+    const target = [...document.querySelectorAll('[data-message-focus]')]
+      .find((element) => element.dataset.messageFocus === focusKey && !element.disabled);
+    (target || (list.length ? $('messages-title') : $('new-title'))).focus({ preventScroll: true });
+  }
+}
+
+async function handleMessage(id) {
+  if (pendingMessages.has(id)) return;
+  const currentSession = session;
+  pendingMessages.add(id);
+  showActionError('');
+  renderMessages();
+  try {
+    const message = await request(`/messages/${id}`, jsonRequest('PATCH', { handled: true }));
+    if (currentSession !== session) return;
+    mergeMessage(message);
+  } catch (error) {
+    if (currentSession !== session || error.name === 'AbortError' || authExpired(error)) return;
+    showActionError(`Could not mark message done. ${error.message}`);
+  } finally {
+    if (currentSession === session) {
+      pendingMessages.delete(id);
+      renderMessages();
+    }
+  }
 }
 
 const LATE_MINUTES = 15; // a New order waiting this long turns haldi
