@@ -11,14 +11,11 @@ from anthropic.types.beta import (
     BetaUserMessageParam,
 )
 
-from bolo.llm.base import ChatTurn, LlmRefusal, ToolRunner
+from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, LlmRefusal, ToolLoopError, ToolRunner
 
-MAX_TOOL_ROUNDS = 6  # a turn needing more than this is a loop, not an order
+__all__ = ["ClaudeProvider", "ToolLoopError"]
+
 MAX_BAD_JSON_RETRIES = 2
-
-
-class ToolLoopError(Exception):
-    """The model kept calling tools without finishing the reply."""
 
 
 class ClaudeProvider:
