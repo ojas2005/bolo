@@ -19,11 +19,15 @@ STAGES: tuple[Stage, ...] = get_args(Stage)
 
 # (span, from stage, to stage, budget ms or None). The 500 ms voice-to-voice budget includes
 # 30 ms of inbound network that the server can't see, so the server-side target is 470.
-SPANS: tuple[tuple[str, Stage, Stage, int | None], ...] = (
+# A start given as several stages begins at the latest of them: the LLM can't start until the
+# turn has ended AND the final transcript is in, whichever arrives second (STT often finalises
+# before the end-of-turn decision, and that wait belongs to end_of_turn, not the LLM).
+_LLM_START: tuple[Stage, ...] = ("end_of_turn", "stt_final")
+SPANS: tuple[tuple[str, Stage | tuple[Stage, ...], Stage, int | None], ...] = (
     ("end_of_turn", "speech_end", "end_of_turn", 150),
     ("final_transcript", "end_of_turn", "stt_final", 50),
-    ("llm_first_token", "stt_final", "llm_first_token", None),
-    ("llm_first_phrase", "stt_final", "first_phrase", 150),
+    ("llm_first_token", _LLM_START, "llm_first_token", None),
+    ("llm_first_phrase", _LLM_START, "first_phrase", 150),
     ("tts_first_audio", "first_phrase", "tts_first_audio", 100),
     ("playout", "tts_first_audio", "playout_start", 20),
     ("voice_to_voice", "speech_end", "playout_start", 470),
@@ -59,11 +63,12 @@ def spans(marks: dict[str, float]) -> dict[str, float]:
     transcript before the final arrived); it costs nothing on the critical path, so it
     counts as 0.
     """
-    return {
-        name: max(0.0, marks[end] - marks[start])
-        for name, start, end, _ in SPANS
-        if start in marks and end in marks
-    }
+    out: dict[str, float] = {}
+    for name, start, end, _ in SPANS:
+        starts = [marks[s] for s in ((start,) if isinstance(start, str) else start) if s in marks]
+        if starts and end in marks:
+            out[name] = max(0.0, marks[end] - max(starts))
+    return out
 
 
 def _percentile(sorted_values: list[float], q: float) -> float:
