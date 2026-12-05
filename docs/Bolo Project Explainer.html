@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolo Project Explainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Mukta:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical briefing for teammates, warm because the subject is a neighbourhood shop
+   IDEA a kirana shop's painted signboard and order slip, timed to the millisecond
+   PICTURE one conversational turn drawn to scale in ms: one-after-another vs Bolo overlapped
+   COLOUR marigold signboard ground, near-black ink, chilli red for the dead air; night is a dark shop at closing
+   TYPE Baloo 2 for display (Latin + Devanagari signage feel), Mukta for text
+   LAYOUT title across the top, timeline full width beneath; sections below in bands; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121008);--sign:light-dark(#ffc21a,#2a2208);--ink:light-dark(#1a1406,#f3ecd9);--mute:light-dark(#5b5442,#b9b098);--rule:light-dark(#e2dccb,#3a3420);--panel:light-dark(#fff8e3,#1d190c);--red:light-dark(#d7261e,#ff5a4f);--redsoft:light-dark(#fde4e1,#3a1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Mukta,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:'Baloo 2',Mukta,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:10px}
+h3{font-size:20px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.lead{font-size:19px;color:var(--mute);max-width:66ch}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;font-size:15px;color:var(--mute)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.sum{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sign)}
+.hero h1{font-size:clamp(34px,5vw,54px);max-width:22ch}
+.hero h1 span{font-weight:600}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:28px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--ink)}
+.facts div{padding:10px 10px 0 0}
+.facts b{display:block;font-family:'Baloo 2',sans-serif;font-size:clamp(24px,2.8vw,32px);line-height:1.1;white-space:nowrap}
+.facts span{font-size:14px;color:var(--mute)}
+.tl{background:var(--bg);border-radius:14px;padding:20px clamp(14px,2.4vw,28px) 16px;border:2px solid var(--ink)}
+.tl h3{font-size:18px}
+.lane{display:grid;grid-template-columns:11em minmax(0,1fr) 6em;gap:14px;align-items:center;margin-top:16px}
+.lane .lab{font-size:15px;font-weight:600;line-height:1.2}
+.lane .lab small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.bar{display:flex;height:40px;border-radius:8px;overflow:hidden;background:var(--panel)}
+.bar i{display:block;height:100%;border-right:2px solid var(--bg);position:relative}
+.bar i:last-child{border-right:0}
+.tot{font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot.good{color:var(--ink)}.tot.bad{color:var(--red)}
+.scale{display:grid;grid-template-columns:11em minmax(0,1fr) 6em;gap:14px;margin-top:6px}
+.ticks{position:relative;height:20px;font-size:12px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.target{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--red)}
+@media(max-width:900px){.top{grid-template-columns:1fr}}
+@media(max-width:620px){.lane,.scale{grid-template-columns:minmax(0,1fr) 4.5em}.lane .lab{grid-column:1/-1}.scale>div:first-child{display:none}.tot{font-size:20px}.facts b{font-size:22px}}
+</style>
+<header class="band hero">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Bolo: a Hinglish voice agent that takes kirana orders and answers in <span>half a second</span></h1>
+    <p class="lead" style="margin-top:14px;color:var(--ink)">A caller phones the neighbourhood shop, says "do packet Amul Taaza aur paanch kilo atta", and an agent we build understands, confirms and sends the order to the shopkeeper's screen, fast enough to feel like a person.</p>
+   </div>
+   <div class="facts" aria-label="Project at a glance">
+    <div><b>500 ms</b><span>median reply target</span></div>
+    <div><b>39</b><span>stories in the backlog</span></div>
+    <div><b>137 pts</b><span>core work, M0 to M4</span></div>
+   </div>
+  </div>
+  <div class="tl" aria-label="One conversational turn drawn to scale">
+   <h3>Where the time goes between "caller stops" and "agent speaks"</h3>
+   <div id="lanes"></div>
+   <div class="scale"><div></div><div class="ticks" id="ticks"></div><div></div></div>
+   <div class="legend" id="legend"></div>
+   <p class="sum" style="margin:10px 0 0">Illustrative. The top row uses a fixed 500 ms silence timeout and waits for a full sentence before speaking; the Bolo row is our target budget, to be proven by measurement.</p>
+  </div>
+ </div>
+</header>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1340px;margin:0 auto}
+.nav a{flex:none;text-decoration:none;font-size:15px;padding:8px 12px;border-radius:8px;color:var(--mute)}
+.nav a:hover{background:var(--panel);color:var(--ink)}
+@media(max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav" aria-label="Sections"><div class="scroll">
+ <a href="#call">Sample call</a><a href="#what">What we build</a><a href="#why">Why it matters</a><a href="#how">How it works</a><a href="#stack">Tech stack</a><a href="#learn">What to learn</a><a href="#roadmap">Roadmap</a><a href="#build">How we build</a><a href="#interview">Interview prep</a><a href="#glossary">Glossary</a><a href="#resources">Resources</a>
+</div></nav>
+
+<style>
+.callgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:start}
+.chat{display:grid;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;font-size:16px;line-height:1.45}
+.msg small{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.msg.a{background:var(--panel);border:1px solid var(--rule);border-bottom-left-radius:4px}
+.msg.c{justify-self:end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.msg.c small{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+.msg.cut{border-style:dashed}
+.msg.cut s{color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--redsoft);color:var(--red);border-radius:6px;padding:1px 6px;margin-left:6px}
+.notes{display:grid;gap:12px}
+.notes div{border-left:3px solid var(--red);padding:2px 0 2px 14px}
+.notes b{font-family:'Baloo 2',sans-serif;font-size:18px}
+.notes p{font-size:15px;color:var(--mute);margin:0}
+@media(max-width:800px){.callgrid{grid-template-columns:1fr}}
+</style>
+<section class="band" id="call">
+ <div class="wrap">
+  <h2>A full order in under a minute, interruptions and all</h2>
+  <div class="callgrid" style="margin-top:18px">
+   <div class="chat">
+    <div class="msg a"><small>Agent</small>Namaste, Sharma Kirana Store. Bataiye, kya chahiye?</div>
+    <div class="msg c"><small>Caller</small>Haan bhaiya, do packet Amul Taaza doodh aur ek kilo Aashirvaad atta.</div>
+    <div class="msg a"><small>Agent</small>Do packet Amul Taaza aur ek kilo Aashirvaad atta. Aur kuch?</div>
+    <div class="msg c"><small>Caller</small>Nahi wait, atta paanch kilo kar do.</div>
+    <div class="msg a cut"><small>Agent <span class="tag">cut off</span></small>Theek hai, atta paanch kilo. Aur kuch chahiye? <s>Hum aaj...</s></div>
+    <div class="msg c"><small>Caller, talking over the agent</small>Bas itna hi.</div>
+    <div class="msg a"><small>Agent</small>Aapka order: do Amul Taaza, paanch kilo Aashirvaad atta. Total 354 rupaye. Delivery usi address pe, Sector 12?</div>
+    <div class="msg c"><small>Caller</small>Haan. Paise cash mein dunga.</div>
+    <div class="msg a"><small>Agent</small>Order confirm ho gaya, number 1042. Bees minute mein pahunch jayega. Dhanyavaad!</div>
+    <p class="sum">Sample shop, prices and order number.</p>
+   </div>
+   <div class="notes">
+    <div><b>Code-mixed speech</b><p>Hindi grammar with English and brand words in the same sentence. The speech model has to handle both at once.</p></div>
+    <div><b>A correction</b><p>"Nahi wait, paanch kilo kar do" changes an item already in the cart. The LLM calls update_item, not add_item.</p></div>
+    <div><b>Barge-in</b><p>The caller talks over the agent. Audio stops within 200 ms, and only the words actually heard stay in the conversation history.</p></div>
+    <div><b>Read-back before confirm</b><p>The order state machine refuses to confirm until the full order and total have been read back and accepted.</p></div>
+    <div><b>Delivery and payment</b><p>Address and cash or UPI on delivery are captured, then the order appears on the shopkeeper's dashboard.</p></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.box{border:1px solid var(--rule);border-radius:14px;padding:20px;background:var(--bg)}
+.box ul{margin:0;padding-left:20px}
+.box li{margin-bottom:6px}
+.alt{background:var(--panel)}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+<section class="band alt" id="what">
+ <div class="wrap">
+  <h2>We build the whole call: phone line, brain, voice and shop screen</h2>
+  <p class="lead">Bolo answers on a browser test page first, then on a real Indian phone number. Everything is tuned on WebRTC before the phone line, so telephony setup never blocks the core work.</p>
+  <div class="two" style="margin-top:20px">
+   <div class="box"><h3>In scope</h3><ul>
+    <li>Inbound calls over WebRTC and an Indian phone number (SIP trunk)</li>
+    <li>Streaming speech-to-text for Hindi-English code-mixed speech</li>
+    <li>Streaming LLM replies with tool calls, spoken phrase by phrase</li>
+    <li>Turn detection, barge-in and backchannel handling</li>
+    <li>Catalog with Hinglish names, brands and units</li>
+    <li>Order taking, read-back, delivery and payment capture</li>
+    <li>Shopkeeper dashboard with live orders</li>
+    <li>Latency traces, a Hinglish test set and task-success evaluation</li>
+   </ul></div>
+   <div class="box"><h3>Out of scope, and stretch</h3><ul>
+    <li>No payments inside the call (cash or UPI on delivery only)</li>
+    <li>No outbound marketing calls</li>
+    <li>No languages beyond Hindi and English in v1</li>
+    <li>No multi-shop SaaS features</li>
+    <li><b>Stretch, after M4:</b> WhatsApp voice, a self-hosted speech model, a speech-to-speech comparison, Marathi</li>
+   </ul></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:20px}
+.four div{border-top:4px solid var(--ink);padding-top:12px}
+.four div:first-child{border-color:var(--red)}
+.four p{font-size:16px;color:var(--mute)}
+@media(max-width:900px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.four{grid-template-columns:1fr}}
+</style>
+<section class="band" id="why">
+ <div class="wrap">
+  <h2>Anyone can chain three APIs; making it feel human is the hard part</h2>
+  <p class="lead">Most voice bots feel robotic because of dead air and because they talk over people. Fixing that takes real-time systems work: streaming, overlapping stages, cancelling work instantly and measuring every millisecond.</p>
+  <div class="four">
+   <div><h3>Latency engineering</h3><p>We own a budget of 500 ms split across six stages, and prove it with p50 and p90 numbers.</p></div>
+   <div><h3>Streaming systems</h3><p>A hand-built asyncio pipeline with bounded queues, backpressure and cancellation.</p></div>
+   <div><h3>A real Indian use case</h3><p>Hinglish, kirana catalogs, Indian phone rules: problems most demos skip.</p></div>
+   <div><h3>A demo people remember</h3><p>A phone call that takes a real order is easy to show in an interview or on LinkedIn.</p></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.arch{display:grid;gap:10px;margin-top:20px}
+.lay{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;align-items:stretch}
+.lay>span{font-size:14px;color:var(--mute);padding-top:10px;font-weight:500}
+.cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px}
+.cell{border:1px solid var(--rule);border-radius:10px;padding:9px 12px;background:var(--bg)}
+.cell b{display:block;font-size:16px;font-weight:600;line-height:1.3}
+.cell small{font-size:14px;color:var(--mute);line-height:1.35;display:block}
+.cell.hot{border:2px solid var(--red);background:var(--redsoft)}
+.down{height:14px;margin-left:calc(9.5em + 12px);border-left:2px solid var(--rule)}
+ol.steps{margin:0;padding-left:22px}
+ol.steps li{margin-bottom:10px;padding-left:4px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.flow span{border:1px solid var(--rule);border-radius:999px;padding:6px 14px;font-size:15px;background:var(--bg)}
+.flow span.hot{border:2px solid var(--red);font-weight:600}
+.flow em{font-style:normal;color:var(--mute)}
+@media(max-width:600px){.lay{grid-template-columns:1fr}.lay>span{padding-top:0}.down{margin-left:16px}}
+</style>
+<section class="band alt" id="how">
+ <div class="wrap">
+  <h2>One worker per call, seven streaming stages, and a shop backend</h2>
+  <p class="lead">LiveKit carries the audio, from a browser or a phone line. Each call gets an agent worker that runs our own pipeline; every stage streams into the next instead of waiting for it to finish.</p>
+  <div class="arch" aria-label="Architecture layers">
+   <div class="lay"><span>Callers</span><div class="cells"><div class="cell"><b>Phone caller</b><small>PSTN, Plivo SIP trunk</small></div><div class="cell"><b>Browser caller</b><small>WebRTC test page</small></div></div></div>
+   <div class="down"></div>
+   <div class="lay"><span>Transport</span><div class="cells"><div class="cell"><b>LiveKit, India region</b><small>media routing, SIP bridge, one agent job per call</small></div></div></div>
+   <div class="down"></div>
+   <div class="lay"><span>Hearing</span><div class="cells"><div class="cell"><b>VAD</b><small>Silero, speech start and stop</small></div><div class="cell"><b>Streaming STT</b><small>interim and final transcripts</small></div><div class="cell hot"><b>Turn manager</b><small>end of turn, barge-in</small></div></div></div>
+   <div class="down"></div>
+   <div class="lay"><span>Thinking</span><div class="cells"><div class="cell"><b>Dialogue manager</b><small>LLM, tools, order state machine</small></div><div class="cell"><b>Shop backend</b><small>FastAPI, Postgres catalog, orders</small></div><div class="cell"><b>Dashboard</b><small>live orders over SSE</small></div></div></div>
+   <div class="down"></div>
+   <div class="lay"><span>Speaking</span><div class="cells"><div class="cell"><b>Phrase chunker</b><small>speakable pieces of the reply</small></div><div class="cell"><b>Streaming TTS</b><small>Bulbul v4 Flash</small></div><div class="cell"><b>Playout</b><small>jitter buffer, tracks words heard</small></div></div></div>
+  </div>
+
+  <div class="two" style="margin-top:36px">
+   <div>
+    <h3>One turn, step by step</h3>
+    <ol class="steps">
+     <li>Caller audio arrives in 20 ms frames; VAD marks the start of speech.</li>
+     <li>Frames stream to STT; interim transcripts arrive while the caller is still talking.</li>
+     <li>When the interim text stops changing and VAD hears silence, the LLM starts early (preemptive generation).</li>
+     <li>The turn manager confirms the turn has ended. If the final transcript differs, the early reply is thrown away and restarted.</li>
+     <li>LLM tokens flow into the phrase chunker; the first phrase goes to TTS at once.</li>
+     <li>The first audio chunk plays. Tool calls run against the backend; a short filler covers any slow moment.</li>
+     <li>Playout records which words were heard, and the turn's latency trace is saved.</li>
+    </ol>
+   </div>
+   <div>
+    <h3>Turn-taking rules</h3>
+    <table class="stack">
+     <thead><tr><th>When</th><th>Bolo does</th></tr></thead>
+     <tbody>
+      <tr><td>Caller pauses mid-sentence</td><td>Waits: the turn-detection model sees the sentence is not finished</td></tr>
+      <tr><td>Caller finishes</td><td>Replies, starting from the early generation if it still matches</td></tr>
+      <tr><td>Caller talks over the agent</td><td>Fades out, cancels LLM and TTS, keeps only words already heard</td></tr>
+      <tr><td>Caller says "haan" or "achha"</td><td>Keeps talking: that is a backchannel, not an interruption</td></tr>
+      <tr><td>Reply is running late</td><td>Plays a cached "haan ji" or "ek second"</td></tr>
+     </tbody>
+    </table>
+    <h3 style="margin-top:24px">Order flow</h3>
+    <div class="flow"><span>Greeting</span><em>then</em><span>Taking items</span><em>then</em><span class="hot">Read-back</span><em>then</em><span>Delivery and payment</span><em>then</em><span>Confirmed</span><em>then</em><span>Goodbye</span></div>
+    <p class="sum" style="margin-top:8px">A correction at read-back goes back to taking items. If the agent cannot help, it transfers to the shopkeeper or takes a message.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="stack">
+ <div class="wrap">
+  <h2>Python and asyncio in the middle, specialist speech models at the edges</h2>
+  <p class="lead">Python matches our FastAPI skills and has the best voice-AI ecosystem. Every provider sits behind an interface, so we can swap Sarvam and Deepgram, or try a new LLM, without touching the pipeline.</p>
+  <div class="scroll" style="margin-top:16px">
+  <table class="stack">
+   <thead><tr><th>Layer</th><th>Choice</th><th>Why</th></tr></thead>
+   <tbody>
+    <tr><td>Agent and backend</td><td>Python 3.12, asyncio, FastAPI</td><td>One language; asyncio fits many concurrent streams</td></tr>
+    <tr><td>Transport</td><td>LiveKit (WebRTC SFU and SIP)</td><td>Open source, India region pinning, built-in turn detector and Silero VAD</td></tr>
+    <tr><td>Speech-to-text</td><td>Sarvam Saaras v3, or Deepgram Nova-3 multilingual</td><td>Both handle Hindi-English code-switching in streaming; Saaras lists Rs 1.5 per minute</td></tr>
+    <tr><td>Text-to-speech</td><td>Sarvam Bulbul v4 Flash</td><td>Hinglish-capable voices; Sarvam quotes under 250 ms to first audio and Rs 20 per 10,000 characters</td></tr>
+    <tr><td>LLM</td><td>A fast hosted model with tool calling</td><td>Chosen in M0 by measured time to first token from India</td></tr>
+    <tr><td>VAD and turns</td><td>Silero VAD, LiveKit turn-detection model</td><td>Context-aware end of turn, so pauses are not mistaken for endings</td></tr>
+    <tr><td>Telephony</td><td>Plivo SIP trunk (Exotel as backup)</td><td>Both document SIP trunking for voice AI on Indian numbers</td></tr>
+    <tr><td>Data</td><td>Postgres with pg_trgm</td><td>Fuzzy search over Hinglish product names</td></tr>
+    <tr><td>Observability</td><td>OpenTelemetry traces</td><td>A timestamp for every stage of every turn</td></tr>
+    <tr><td>Testing</td><td>pytest, a recorded test set, a fake-caller harness</td><td>Repeatable latency and accuracy runs without live calls</td></tr>
+   </tbody>
+  </table>
+  </div>
+  <p class="sum" style="margin-top:10px">India rule worth knowing: TRAI requires SIP and media for Indian numbers to terminate on infrastructure in India, so LiveKit must run in an India region. Indian numbers also need KYC.</p>
+ </div>
+</section>
+
+<style>
+.tiers{display:grid;gap:14px;margin-top:20px}
+.tier{display:grid;grid-template-columns:12em minmax(0,1fr);gap:16px;border-top:3px solid var(--ink);padding-top:14px}
+.tier>div:first-child b{display:block;font-family:'Baloo 2',sans-serif;font-size:19px;line-height:1.2}
+.tier>div:first-child span{font-size:14px;color:var(--mute)}
+.topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px}
+.topic{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.topic b{font-size:16px}
+.topic p{font-size:15px;color:var(--mute);margin:4px 0 0}
+.topic em{display:block;font-style:normal;font-size:14px;margin-top:6px}
+@media(max-width:700px){.tier{grid-template-columns:1fr}}
+</style>
+<section class="band alt" id="learn">
+ <div class="wrap">
+  <h2>What to learn, in the order each topic builds on the last</h2>
+  <p class="lead">Work down the tiers. Each topic ends with a question you should be able to answer before moving on.</p>
+  <div class="tiers" id="tiers"></div>
+ </div>
+</section>
+
+<style>
+.ms{display:grid;gap:10px;margin-top:20px}
+.m{display:grid;grid-template-columns:16em minmax(0,1fr) 5em;gap:16px;align-items:center;border-bottom:1px solid var(--rule);padding-bottom:10px}
+.m b{font-size:17px}
+.m small{display:block;font-size:14px;color:var(--mute)}
+.m .gate{font-size:15px}
+.m .pts{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.m .pbar{height:6px;background:var(--panel);border-radius:3px;margin-top:6px;overflow:hidden}
+.m .pbar i{display:block;height:100%;background:var(--ink)}
+.m.core-end .pbar i{background:var(--red)}
+.m.stretch{opacity:.75}
+@media(max-width:700px){.m{grid-template-columns:minmax(0,1fr) 4em}.m .gate{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band" id="roadmap">
+ <div class="wrap">
+  <h2>Six milestones, each ending in a call we can demo</h2>
+  <p class="lead">No dates: each milestone starts when the previous gate passes. Points are Fibonacci story points from our backlog; stretch work opens after M4.</p>
+  <div class="ms" id="ms"></div>
+ </div>
+</section>
+
+<style>
+.ws{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:12px;margin-top:12px}
+.ws div{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.ws p{font-size:15px;color:var(--mute);margin:4px 0 0}
+.codebox{position:relative;background:var(--bg);border:1px solid var(--rule);border-radius:12px}
+.codebox pre{margin:0;padding:16px;line-height:1.5}
+.copy{position:absolute;top:8px;right:8px;min-height:36px;font-size:14px}
+</style>
+<section class="band alt" id="build">
+ <div class="wrap">
+  <h2>How we build it: measure first, then make it fast</h2>
+  <div class="two" style="margin-top:16px">
+   <div>
+    <h3>Rules we work by</h3>
+    <ul>
+     <li>Latency tracing lands in M0, before any optimisation.</li>
+     <li>Every change to the pipeline is re-run on the recorded test set.</li>
+     <li>Providers sit behind interfaces; no vendor code inside the pipeline.</li>
+     <li>The order state machine owns the business rules, not the prompt.</li>
+     <li>Nothing blocking on the event loop; every stage can be cancelled.</li>
+    </ul>
+    <h3 style="margin-top:20px">How we prove it works</h3>
+    <table class="stack">
+     <thead><tr><th>Test</th><th>Pass bar</th></tr></thead>
+     <tbody>
+      <tr><td>Latency, web call</td><td>p50 500 ms or less, p90 800 ms or less</td></tr>
+      <tr><td>Latency, phone call</td><td>p50 700 ms or less</td></tr>
+      <tr><td>Barge-in</td><td>Audio stops within 200 ms; backchannels ignored</td></tr>
+      <tr><td>Task success</td><td>90% of 30 scripted calls end with the exact order</td></tr>
+      <tr><td>Product names</td><td>90% recognised in the Hinglish test set</td></tr>
+      <tr><td>Load</td><td>Targets hold with 5 calls at once</td></tr>
+     </tbody>
+    </table>
+   </div>
+   <div>
+    <h3>Repository layout</h3>
+    <div class="codebox"><button class="btn copy" data-copy="repo">Copy</button><pre id="repo">bolo/
+  pyproject.toml          uv project
+  agent/
+    pipeline/             audio io, vad, stt, tts,
+                          playout, chunker
+    turns/                turn manager, barge-in, fillers
+    dialogue/             prompt, llm, tools, state machine
+    providers/            sarvam, deepgram, llm adapters
+    worker.py             livekit job entrypoint
+  backend/                fastapi, postgres, sse
+  dashboard/              shopkeeper live orders page
+  web/                    browser test caller
+  eval/                   test set, fake caller, reports
+  infra/                  livekit, sip trunk, deploy</pre></div>
+    <h3 style="margin-top:20px">The tools the LLM can call</h3>
+    <div class="codebox"><button class="btn copy" data-copy="tools">Copy</button><pre id="tools">search_catalog(query)            top 5 matches
+add_item(product_id, qty)
+update_item(product_id, qty)
+remove_item(product_id)
+get_cart()                       items and total
+set_fulfilment(mode, address, payment)
+confirm_order()                  only after read-back
+transfer_to_shopkeeper(reason)</pre></div>
+   </div>
+  </div>
+  <h3 style="margin-top:28px">Workstreams we can split between us</h3>
+  <div class="ws">
+   <div><b>Transport and telephony</b><p>LiveKit, audio I/O, SIP trunk, phone audio. BL-02, 07, 29, 30.</p></div>
+   <div><b>Speech</b><p>STT bake-off and client, TTS client, keyterm boosting. BL-06, 09, 12, 26.</p></div>
+   <div><b>Turn-taking and latency</b><p>VAD, end of turn, barge-in, fillers, preemptive generation. BL-08, 14 to 20.</p></div>
+   <div><b>Ordering brain</b><p>Catalog search, tools, state machine, prompt. BL-22 to BL-25.</p></div>
+   <div><b>Backend and dashboard</b><p>FastAPI, Postgres, live order page. BL-21, 27.</p></div>
+   <div><b>Evaluation and ops</b><p>Tracing, test set, task-success eval, load, consent. BL-04, 05, 28, 31, 33.</p></div>
+  </div>
+  <p class="sum" style="margin-top:14px">Owners are unassigned. Full details: the <a href="https://claude.ai/artifact/JegSDmy9jN9Mdzc2a9b8tu">BRD, PRD and system design</a> and the <a href="https://claude.ai/artifact/LNNVZpxVZUfG7TRdoCfS6u">story points sheet</a>.</p>
+ </div>
+</section>
+
+<style>
+.pitch{border-left:5px solid var(--red);background:var(--panel);border-radius:0 12px 12px 0;padding:18px 20px;position:relative}
+.pitch p{font-size:18px;max-width:none;margin-right:64px}
+details{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:44px}
+summary::after{content:"+";color:var(--red);font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details p{font-size:16px;margin:0 0 14px}
+.qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;margin-top:20px}
+@media(max-width:800px){.qa{grid-template-columns:1fr}}
+</style>
+<section class="band" id="interview">
+ <div class="wrap">
+  <h2>Interview prep: be able to defend every millisecond</h2>
+  <p class="lead">Start with the pitch, then the questions interviewers ask about real-time voice agents. Keep answers short and go deeper when asked.</p>
+  <div class="pitch" style="margin-top:16px">
+   <button class="btn copy" data-copy="pitchtxt">Copy</button>
+   <p id="pitchtxt">I built Bolo, a real-time voice agent that takes grocery orders for a kirana shop in Hinglish, over WebRTC and a real Indian phone number. I wrote my own streaming pipeline in Python asyncio: voice activity detection, streaming speech-to-text, turn detection, an LLM with tool calls and an order state machine, phrase-level streaming into text-to-speech, and barge-in that stops the agent within 200 ms. I set a 500 ms voice-to-voice budget, traced every stage of every turn, and hit it by overlapping stages with preemptive generation and streaming.</p>
+  </div>
+  <div class="qa" id="qa"></div>
+  <h3 style="margin-top:32px">Numbers worth knowing by heart</h3>
+  <div class="scroll">
+  <table>
+   <thead><tr><th>Fact</th><th class="num">Value</th></tr></thead>
+   <tbody>
+    <tr><td>Our voice-to-voice target, web call</td><td class="num">p50 500 ms, p90 800 ms</td></tr>
+    <tr><td>Our barge-in target</td><td class="num">audio stops within 200 ms</td></tr>
+    <tr><td>Audio frame size in the pipeline</td><td class="num">20 ms</td></tr>
+    <tr><td>Phone audio vs WebRTC audio</td><td class="num">8 kHz vs 48 kHz (Opus)</td></tr>
+    <tr><td>Sarvam Saaras v3 speech-to-text price</td><td class="num">Rs 1.5 per minute</td></tr>
+    <tr><td>Sarvam Bulbul v4 Flash, quoted first audio</td><td class="num">under 250 ms</td></tr>
+    <tr><td>Sarvam Bulbul v4 Flash price</td><td class="num">Rs 20 per 10,000 characters</td></tr>
+   </tbody>
+  </table>
+  </div>
+  <p class="sum" style="margin-top:8px">Prices and latencies as listed on Sarvam's pages in December 2026; check them again before quoting.</p>
+ </div>
+</section>
+
+<style>
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:0 32px;margin-top:16px}
+.gl div{border-bottom:1px solid var(--rule);padding:10px 0}
+.gl b{font-size:16px}
+.gl p{font-size:15px;color:var(--mute);margin:2px 0 0}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:12px;margin-top:16px}
+.res a{display:block;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;text-decoration:none;background:var(--bg)}
+.res a:hover{border-color:var(--red)}
+.res b{display:block;font-size:16px}
+.res span{font-size:14px;color:var(--mute)}
+footer{background:var(--sign);font-size:15px}
+</style>
+<section class="band alt" id="glossary">
+ <div class="wrap">
+  <h2>Glossary</h2>
+  <div class="gl" id="gl"></div>
+ </div>
+</section>
+
+<section class="band" id="resources">
+ <div class="wrap">
+  <h2>Where to learn each piece</h2>
+  <div class="res">
+   <a href="https://docs.livekit.io/agents/logic/turns.md"><b>LiveKit: turns overview</b><span>Turn detection, VAD and interruptions</span></a>
+   <a href="https://docs.livekit.io/agents/logic/turns/turn-detector.md"><b>LiveKit turn detector</b><span>How context improves end-of-turn decisions</span></a>
+   <a href="https://docs.livekit.io/telephony/start/providers/plivo.md"><b>LiveKit with Plivo</b><span>Connecting a phone number to an agent</span></a>
+   <a href="https://www.plivo.com/docs/voice-agents/sip-trunking/deploy/calling-in-india.md"><b>Calling in India</b><span>TRAI rules for voice-AI phone calls</span></a>
+   <a href="https://docs.sarvam.ai/api-reference-docs/speech-to-text/apis/streaming"><b>Sarvam streaming STT</b><span>WebSocket speech-to-text with code-mixing</span></a>
+   <a href="https://sarvam.ai/apis/text-to-speech"><b>Sarvam text-to-speech</b><span>Bulbul v4 Flash voices and streaming</span></a>
+   <a href="https://developers.deepgram.com/docs/multilingual-code-switching"><b>Deepgram code switching</b><span>Multilingual streaming with language=multi</span></a>
+   <a href="https://deepgram.com/blog/hinglish-voice-ai-speech-recognition"><b>Why Hinglish breaks ASR</b><span>Code-switching patterns and fixes</span></a>
+   <a href="https://github.com/snakers4/silero-vad"><b>Silero VAD</b><span>The voice activity detector we use</span></a>
+   <a href="https://github.com/pipecat-ai/pipecat"><b>Pipecat</b><span>Another open-source voice-agent framework to compare ideas with</span></a>
+   <a href="https://docs.python.org/3/library/asyncio.html"><b>Python asyncio</b><span>Tasks, queues, cancellation, task groups</span></a>
+   <a href="https://webrtc.org/getting-started/overview"><b>WebRTC overview</b><span>How real-time audio travels in browsers</span></a>
+   <a href="https://www.postgresql.org/docs/current/pgtrgm.html"><b>pg_trgm</b><span>Trigram fuzzy search in Postgres</span></a>
+   <a href="https://opentelemetry.io/docs/languages/python/"><b>OpenTelemetry for Python</b><span>Tracing every stage of every turn</span></a>
+  </div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Bolo project explainer. Requirements and design: <a href="https://claude.ai/artifact/JegSDmy9jN9Mdzc2a9b8tu">BRD, PRD and system design</a>. Backlog: <a href="https://claude.ai/artifact/LNNVZpxVZUfG7TRdoCfS6u">story points sheet</a>.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const stages=[
+ {k:'net',n:'Network in',c:'#9a9384'},
+ {k:'eot',n:'End-of-turn decision',c:'var(--red)'},
+ {k:'stt',n:'Final transcript',c:'#1f6fb2'},
+ {k:'llm',n:'LLM first phrase',c:'#7a3db8'},
+ {k:'tts',n:'TTS first audio',c:'#e07b00'},
+ {k:'out',n:'Network out and playout',c:'#6f6a5c'}
+];
+const lanes=[
+ {n:'One after another',s:'fixed silence timeout, full sentences',v:{net:30,eot:500,stt:100,llm:400,tts:250,out:20},bad:true},
+ {n:'Bolo, overlapped',s:'turn model, streaming, early start',v:{net:30,eot:150,stt:50,llm:150,tts:100,out:20},bad:false}
+];
+const MAX=1400;
+$('lanes').innerHTML=lanes.map(l=>{
+ const tot=stages.reduce((a,s)=>a+l.v[s.k],0);
+ const segs=stages.map(s=>`<i style="width:${l.v[s.k]/MAX*100}%;background:${s.c}" title="${esc(s.n)}: ${l.v[s.k]} ms"></i>`).join('');
+ return `<div class="lane"><div class="lab">${esc(l.n)}<small>${esc(l.s)}</small></div><div style="position:relative"><div class="bar" role="img" aria-label="${esc(l.n)}: ${tot} ms in total">${segs}</div>${l.bad?'':`<span class="target" style="left:${500/MAX*100}%"></span>`}</div><div class="tot ${l.bad?'bad':'good'}">${tot.toLocaleString('en-US')} ms</div></div>`;
+}).join('');
+const ticks=[0,250,500,750,1000,1250,1400];
+$('ticks').innerHTML=ticks.map(t=>`<span style="left:${t/MAX*100}%">${t===0?'caller stops':t+' ms'}</span>`).join('');
+$('legend').innerHTML=stages.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}: ${lanes[1].v[s.k]} ms target</span>`).join('')+`<span><i style="background:none;border-left:2px dashed var(--red);border-radius:0;width:6px"></i>500 ms goal</span>`;
+
+const tiers=[
+ {t:'Audio basics',s:'Everything else sits on this',items:[
+  ['Sampling, PCM and frames','The pipeline moves 20 ms chunks of 16-bit samples.','How many samples are in a 20 ms frame at 16 kHz?'],
+  ['Codecs: Opus and G.711','Browsers send Opus; phone lines carry 8 kHz narrowband audio.','Why does phone audio sound worse to a speech model?'],
+  ['Resampling','Each provider wants its own rate.','What goes wrong if you play 22.05 kHz audio as 16 kHz?']]},
+ {t:'Real-time transport',s:'How audio travels',items:[
+  ['UDP vs TCP for media','Real-time audio prefers a late packet dropped over a late packet waited for.','Why does WebRTC use UDP?'],
+  ['WebRTC essentials','ICE, STUN and TURN for connectivity; jitter buffers; echo cancellation.','What does a jitter buffer trade away to smooth audio?'],
+  ['SFU and rooms (LiveKit)','The caller and the agent meet in a room; the server routes tracks.','What is the difference between an SFU and a peer-to-peer call?'],
+  ['SIP, RTP and SIP trunks','How a phone call becomes packets that reach our server.','What does a SIP trunk provider actually do for us?']]},
+ {t:'Speech models',s:'Hearing and speaking',items:[
+  ['Voice activity detection','Detects speech vs silence, frame by frame.','Why is VAD silence alone a poor end-of-turn signal?'],
+  ['Streaming speech-to-text','Interim results change; finals do not.','When is it safe to act on an interim transcript?'],
+  ['Code-switching and WER','Hinglish mixes languages inside one sentence.','How is word error rate calculated?'],
+  ['Streaming text-to-speech','Time to first audio vs naturalness of longer phrases.','Why do very short TTS chunks sound choppy?']]},
+ {t:'Conversation engineering',s:'Making it feel human',items:[
+  ['Turn-taking and endpointing','Deciding when the caller has finished.','What signals does a turn-detection model add on top of VAD?'],
+  ['Barge-in and backchannels','Stopping for real interruptions, not for "haan".','Why must history be trimmed to the words actually heard?'],
+  ['LLM tool calling for speech','Short spoken replies; facts from tools, not from memory.','Why keep the catalog out of the system prompt?'],
+  ['State machines','Business rules the LLM cannot break.','What should happen if the LLM calls confirm_order too early?']]},
+ {t:'Python real-time systems',s:'How we write it',items:[
+  ['asyncio tasks and queues','Each stage is a task joined by bounded queues.','What is backpressure, and how does a bounded queue create it?'],
+  ['Cancellation and task groups','Barge-in cancels the LLM, TTS and playout together.','What happens to a task’s open WebSocket when it is cancelled?'],
+  ['Not blocking the event loop','One slow call stalls every stream.','How do you run CPU-heavy work without blocking asyncio?'],
+  ['FastAPI, Postgres and SSE','Backend, fuzzy search and live dashboard updates.','Why SSE instead of WebSockets for the dashboard?']]},
+ {t:'Measurement and India specifics',s:'Proving it, and shipping it here',items:[
+  ['Percentiles and tracing','p50 and p90 per stage from OpenTelemetry traces.','Why report p90 and not just the average?'],
+  ['Evaluation sets and load tests','Recorded calls and simulated callers, run on every change.','How do you test latency without making live calls?'],
+  ['Hinglish and transliteration','Matching "aata", "atta" and आटा to one product.','How would you normalise a Devanagari brand name for search?'],
+  ['TRAI, KYC and consent','India-hosted media, verified numbers, recording consent.','Why can our agent not run in a US region for Indian numbers?']]}
+];
+$('tiers').innerHTML=tiers.map(t=>`<div class="tier"><div><b>${esc(t.t)}</b><span>${esc(t.s)}</span></div><div class="topics">${t.items.map(i=>`<div class="topic"><b>${esc(i[0])}</b><p>${esc(i[1])}</p><em>Check: ${esc(i[2])}</em></div>`).join('')}</div></div>`).join('');
+
+const ms=[
+ ['M0 Baseline and harness','6 stories',21,'Baseline agent answers a web call; every stage timestamped; 50-utterance test set recorded; STT provider chosen',''],
+ ['M1 Streaming pipeline','7 stories',32,'Our own asyncio pipeline holds a Hinglish conversation over WebRTC; speech starts before the LLM reply finishes',''],
+ ['M2 Turn-taking and latency','7 stories',29,'Web p50 at 500 ms or less and p90 at 800 ms or less; barge-in stops audio within 200 ms',''],
+ ['M3 Ordering brain','8 stories',33,'90% of 30 scripted calls end with the exact order; orders appear live on the dashboard',''],
+ ['M4 Phone line and pilot','7 stories',22,'Indian number answers via the India region; phone p50 700 ms or less; pilot calls, demo video, write-up','core-end'],
+ ['M5 Stretch','4 stories',23,'Opens after M4: WhatsApp voice, self-hosted STT, speech-to-speech comparison, Marathi','stretch']
+];
+const maxp=Math.max(...ms.map(x=>x[2]));
+$('ms').innerHTML=ms.map(x=>`<div class="m ${x[4]}"><div><b>${esc(x[0])}</b><small>${esc(x[1])}</small><div class="pbar"><i style="width:${x[2]/maxp*100}%"></i></div></div><div class="gate">${esc(x[3])}</div><div class="pts">${x[2]} pts</div></div>`).join('');
+
+const qa=[
+ ['What is voice-to-voice latency, and how did you measure it?','The time from the end of the caller’s speech to the first agent audio they hear. Every turn records timestamps for speech end, end-of-turn decision, final transcript, LLM first token, first phrase, TTS first audio and playout start, so we report p50 and p90 per stage, not just a total.'],
+ ['Why 500 ms?','Gaps between turns in human conversation are short, typically a few hundred milliseconds, and a second of silence on a phone call feels broken. 500 ms at the median is close enough to human pacing that callers stop noticing the machine.'],
+ ['Why a cascaded pipeline instead of a speech-to-speech model?','Each stage is swappable and measurable: we can pick the best Hinglish speech model, use tool calls against our catalog, and see exactly where time goes. Speech-to-speech models are a stretch goal we compare against on the same test set.'],
+ ['What is the difference between VAD and turn detection?','VAD only says whether someone is speaking right now. Turn detection decides whether they have finished their turn, using silence plus the meaning of what was said, so "do packet... aur ek atta" is not cut off at the pause.'],
+ ['How does barge-in work?','When the caller speaks for more than about 250 ms and it is not a backchannel, we fade out playout, cancel the LLM and TTS tasks together, and trim the agent’s last message in history to the words actually heard, so the LLM does not think it said things the caller never heard.'],
+ ['What is a backchannel?','A short sound like "haan", "achha" or "hmm" that shows the listener is following. It should not stop the agent. We filter them by length and by word.'],
+ ['What is preemptive generation, and what if the transcript changes?','We start the LLM on a stable interim transcript before the turn is confirmed. If the final transcript matches, we have saved that time; if not, we cancel and restart. It costs some extra tokens in exchange for lower latency.'],
+ ['How do you stream from the LLM to TTS?','A phrase chunker cuts the token stream at clause boundaries, such as commas, the danda and question marks, and sends each phrase to TTS immediately. Shorter phrases start sooner but can sound choppy, so the first phrase is short and later ones can be longer.'],
+ ['Why WebRTC instead of a plain WebSocket for audio?','WebRTC runs over UDP with jitter buffers, echo cancellation, packet-loss concealment and the Opus codec, all built for live audio. A WebSocket over TCP stalls when a packet is lost, which adds delay exactly when you can least afford it.'],
+ ['How does a phone call reach your agent?','The caller dials a Plivo number. Plivo sends the call over a SIP trunk to LiveKit’s SIP service, which puts it in a room, and our agent worker joins that room. For Indian numbers, TRAI requires SIP and media to terminate on servers in India.'],
+ ['How do you handle Hinglish recognition errors?','A code-mixing speech model, catalog terms boosted where the provider supports it, product aliases in Roman and Devanagari, fuzzy trigram search, clarifying questions when matches are close, and a mandatory read-back before confirming.'],
+ ['Why a state machine and not just the LLM?','LLMs follow instructions most of the time, not all of the time. The state machine enforces rules such as "never confirm an empty cart" and "read back before confirming"; a rule-breaking tool call returns an error the LLM must recover from.'],
+ ['How does asyncio help here?','Each stage is a task; bounded queues between them create backpressure so a slow stage does not pile up audio. A turn runs in a task group, so cancelling it stops every stage at once. Nothing blocking runs on the event loop.'],
+ ['What does a call cost?','Sarvam lists speech-to-text at Rs 1.5 per minute and Bulbul v4 Flash at Rs 20 per 10,000 characters, so a 3-minute call with about 1,000 characters of agent speech is roughly Rs 4.5 plus Rs 2, before LLM tokens and telephony. We track the real cost per call.'],
+ ['What were your results?','Answer with our own numbers after M4: p50 and p90 voice-to-voice latency on web and phone, the stage that took the most time, barge-in stop time, and task success on the scripted calls.'],
+ ['What would you build next?','WhatsApp voice calls, a self-hosted speech model to cut cost, a comparison with a speech-to-speech model, and Marathi support.']
+];
+$('qa').innerHTML=qa.map(q=>`<details><summary>${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('');
+
+const gl=[
+ ['Voice-to-voice latency','Time from the caller stopping to the agent’s first audio.'],
+ ['VAD','Voice activity detection: is someone speaking in this frame?'],
+ ['Endpointing','Deciding a turn is over, usually after some silence.'],
+ ['Turn detection model','A model that uses context to decide whether the speaker is done.'],
+ ['Barge-in','The caller talking over the agent, which must stop.'],
+ ['Backchannel','"Haan", "achha", "hmm": signs of listening, not interruptions.'],
+ ['Interim transcript','A provisional STT result that may still change.'],
+ ['Preemptive generation','Starting the LLM before the turn is confirmed.'],
+ ['Phrase chunking','Cutting the LLM stream into speakable pieces for TTS.'],
+ ['Time to first audio','How long TTS takes to return its first sound.'],
+ ['WebRTC','Browser standard for real-time audio and video over UDP.'],
+ ['SFU','Selective forwarding unit: a server that routes media between participants.'],
+ ['SIP trunk','A link that carries phone calls between the phone network and our servers.'],
+ ['PSTN','The public switched telephone network: ordinary phone calls.'],
+ ['Code-switching','Changing language mid-sentence, as in Hinglish.'],
+ ['WER','Word error rate: the share of words a speech model got wrong.'],
+ ['p50 and p90','The median, and the value 90% of turns beat.'],
+ ['TRAI','India’s telecom regulator; its rules decide where call media may be processed.']
+];
+$('gl').innerHTML=gl.map(g=>`<div><b>${esc(g[0])}</b><p>${esc(g[1])}</p></div>`).join('');
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-copy]');if(!b)return;
+ const t=$(b.dataset.copy).textContent;
+ try{await navigator.clipboard.writeText(t);b.textContent='Copied';}catch(err){b.textContent='Select and copy';}
+ setTimeout(()=>{b.textContent='Copy';},1600);
+});
+}
+</script>
+</body>
+</html>
