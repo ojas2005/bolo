@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import re
 import secrets
 from collections.abc import AsyncIterator
@@ -125,13 +127,21 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
     def valid(candidate: str | None) -> bool:
         return bool(token and candidate and secrets.compare_digest(candidate, token))
 
+    def session_value() -> str:
+        # Derived from the token, so a leaked cookie can't be replayed as a bearer token.
+        assert token
+        return hmac.new(token.encode(), b"bolo-dashboard-session", hashlib.sha256).hexdigest()
+
+    def valid_session(cookie: str | None) -> bool:
+        return bool(token and cookie and secrets.compare_digest(cookie, session_value()))
+
     def require_token(
         creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
         bolo_dashboard: Annotated[str | None, Cookie()] = None,
     ) -> None:
         # Bearer for the agent; an HttpOnly cookie for the browser, where EventSource
         # can't send headers.
-        if not (valid(creds.credentials if creds else None) or valid(bolo_dashboard)):
+        if not (valid(creds.credentials if creds else None) or valid_session(bolo_dashboard)):
             raise HTTPException(401, "invalid token")
 
     @asynccontextmanager
@@ -156,7 +166,7 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             raise HTTPException(401, "invalid token")
         response.set_cookie(
             DASHBOARD_COOKIE,
-            body.token,
+            session_value(),
             httponly=True,
             samesite="strict",  # also the CSRF guard for the cookie-authenticated PATCH
             secure=request.url.scheme == "https",

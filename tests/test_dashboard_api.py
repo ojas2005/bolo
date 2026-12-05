@@ -45,6 +45,11 @@ async def test_cookie_login_for_the_browser(shop: httpx.AsyncClient) -> None:
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie
     assert (await anon.get("/orders")).status_code == 200  # cookie only, no bearer
+    session = anon.cookies["bolo_dashboard"]
+    assert session != TOKEN
+    fresh = httpx.AsyncClient(transport=shop._transport, base_url="http://shop")  # no cookies
+    replay = await fresh.get("/orders", headers={"Authorization": f"Bearer {session}"})
+    assert replay.status_code == 401  # the cookie value is not a bearer token
     await anon.post("/auth/logout")
     assert (await anon.get("/orders")).status_code == 401
 
