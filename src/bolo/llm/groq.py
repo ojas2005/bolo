@@ -70,6 +70,8 @@ class GroqProvider:
             rounds += 1
             if rounds > MAX_TOOL_ROUNDS:
                 raise ToolLoopError(f"{rounds} tool rounds in one turn")
+            if text and not text[-1][-1:].isspace():
+                yield " "  # keep "...sahi hai?" and the next round's words apart for the chunker
             ordered = [calls[i] for i in sorted(calls)]
             messages.append(
                 {

@@ -61,6 +61,7 @@ async def test_sample_call_through_tools() -> None:
     cart, _ = await call(t, "add_item", product_id=12, qty=1)
     assert cart["total_rupees"] == 354
     await call(t, "start_read_back")
+    t.session.caller_turn()
     await call(t, "accept_read_back")
     await call(t, "set_fulfilment", mode="delivery", payment="cash", address="Sector 12")
     done, err = await call(t, "confirm_order")
@@ -122,6 +123,7 @@ async def test_rejected_order_is_not_reported_as_an_outage() -> None:
     t = tools(RejectingShop())
     await call(t, "add_item", product_id=12, qty=1)
     await call(t, "start_read_back")
+    t.session.caller_turn()
     await call(t, "accept_read_back")
     await call(t, "set_fulfilment", mode="pickup", payment="cash")
     out, err = await call(t, "confirm_order")

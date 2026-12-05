@@ -75,6 +75,12 @@ class OrderSession:
     order_id: int | None = None
     handoff_reason: str | None = None
     _confirming: bool = field(default=False, repr=False)
+    _caller_turns: int = field(default=0, repr=False)
+    _read_back_turn: int = field(default=-1, repr=False)
+
+    def caller_turn(self) -> None:
+        """The pipeline calls this each time the caller finishes speaking."""
+        self._caller_turns += 1
 
     @property
     def total_paise(self) -> int:
@@ -108,6 +114,7 @@ class OrderSession:
         if not self.cart:
             raise ToolError("empty_cart", "The cart is empty; ask what the caller wants.")
         self.state = CallState.READ_BACK
+        self._read_back_turn = self._caller_turns
         return list(self.cart.values())
 
     def accept_read_back(self) -> None:
@@ -115,6 +122,11 @@ class OrderSession:
         if self.state is not CallState.READ_BACK:
             raise ToolError(
                 "no_read_back", "Read the full order and total back with start_read_back first."
+            )
+        if self._caller_turns <= self._read_back_turn:
+            # Seen live: the model read the order back and "agreed" for the caller in one reply.
+            raise ToolError(
+                "await_caller", "Stop and wait for the caller to confirm the read-back."
             )
         self.state = CallState.FULFILMENT
 

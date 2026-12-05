@@ -158,3 +158,14 @@ async def test_runaway_tool_loop_stops() -> None:
 def test_from_key_uses_voice_friendly_limits() -> None:
     p = GroqProvider.from_key("test", "m")
     assert p._client.timeout == 10.0 and p._client.max_retries == 1
+
+
+async def test_rounds_are_separated_by_a_space() -> None:
+    first = _sse(
+        _chunk({"content": "Sahi hai?"}),
+        _chunk({"tool_calls": [_call(0, "a", "search_catalog", "{}")]}),
+        _chunk({}, "tool_calls"),
+    )
+    p = _provider([first, _text("Delivery ya pickup?")], [])
+    out = [t async for t in p.stream("s", HISTORY, Tools())]
+    assert "".join(out) == "Sahi hai? Delivery ya pickup?"
