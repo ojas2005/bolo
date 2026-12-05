@@ -10,6 +10,9 @@ DEFAULT_FILLERS = ("Haan ji.", "Ek second.", "Achha.", "Dekhta hoon.")
 
 class FillerCache:
     def __init__(self, clips: Sequence[tuple[bytes, ...]]) -> None:
+        # An empty rotation would raise StopIteration mid-reply and end the call.
+        if not clips:
+            raise ValueError("FillerCache needs at least one clip")
         self._clips = cycle(clips)
 
     @classmethod

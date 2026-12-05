@@ -186,3 +186,10 @@ async def test_barge_in_during_filler_clears_and_stops_all_audio() -> None:
     assert sink.traces[0].interrupted
     assert "playout_start" not in sink.traces[0].marks_ms()
     assert convo.history[-1] == {"role": "assistant", "content": "..."}
+
+
+async def test_empty_cache_is_rejected_at_build_time() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        await FillerCache.build(FakeTts(), texts=())
