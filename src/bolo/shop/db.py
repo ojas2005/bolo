@@ -1,0 +1,22 @@
+import json
+from importlib.resources import files
+from typing import Any
+
+from psycopg import AsyncConnection
+
+
+async def init_db(conn: AsyncConnection[dict[str, Any]]) -> None:
+    """Create tables and seed the sample catalog if it is empty. Safe to run repeatedly."""
+    pkg = files("bolo.shop")
+    await conn.execute(pkg.joinpath("schema.sql").read_text())
+    cur = await conn.execute("select count(*) as n from products")
+    row = await cur.fetchone()
+    if row and row["n"] == 0:
+        items = json.loads(pkg.joinpath("catalog.json").read_text())
+        async with conn.cursor() as c:
+            await c.executemany(
+                "insert into products (name, brand, category, size, price_paise)"
+                " values (%(name)s, %(brand)s, %(category)s, %(size)s, %(price_paise)s)",
+                items,
+            )
+    await conn.commit()

@@ -24,4 +24,7 @@ cp .env.example .env   # add your keys locally; .env is gitignored
 uv run pytest
 ```
 
+Database tests need a Postgres URL, e.g. `BOLO_TEST_DATABASE_URL=postgresql://localhost/bolo_test uv run pytest`.
+Run the shop API locally with `BOLO_DATABASE_URL=... uv run uvicorn bolo.shop.app:app --reload`; it creates its tables and seeds a 100-item sample catalog on start.
+
 CI runs ruff, mypy (strict), pytest and a gitleaks secret scan on every push.

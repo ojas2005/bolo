@@ -1,0 +1,702 @@
+[
+ {
+  "name": "Amul Taaza Milk",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "500 ml",
+  "price_paise": 2700
+ },
+ {
+  "name": "Amul Gold Milk",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "500 ml",
+  "price_paise": 3400
+ },
+ {
+  "name": "Mother Dairy Toned Milk",
+  "brand": "Mother Dairy",
+  "category": "Dairy",
+  "size": "500 ml",
+  "price_paise": 2800
+ },
+ {
+  "name": "Amul Butter",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "100 g",
+  "price_paise": 5800
+ },
+ {
+  "name": "Amul Butter",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "500 g",
+  "price_paise": 28500
+ },
+ {
+  "name": "Amul Masti Dahi",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "400 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Amul Paneer",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "200 g",
+  "price_paise": 9000
+ },
+ {
+  "name": "Amul Cheese Slices",
+  "brand": "Amul",
+  "category": "Dairy",
+  "size": "200 g",
+  "price_paise": 14500
+ },
+ {
+  "name": "Mother Dairy Mishti Doi",
+  "brand": "Mother Dairy",
+  "category": "Dairy",
+  "size": "85 g",
+  "price_paise": 2500
+ },
+ {
+  "name": "Amul Pure Ghee",
+  "brand": "Amul",
+  "category": "Oil & Ghee",
+  "size": "1 l",
+  "price_paise": 65000
+ },
+ {
+  "name": "Aashirvaad Atta",
+  "brand": "Aashirvaad",
+  "category": "Atta & Flour",
+  "size": "1 kg",
+  "price_paise": 6200
+ },
+ {
+  "name": "Aashirvaad Atta",
+  "brand": "Aashirvaad",
+  "category": "Atta & Flour",
+  "size": "5 kg",
+  "price_paise": 30000
+ },
+ {
+  "name": "Aashirvaad Atta",
+  "brand": "Aashirvaad",
+  "category": "Atta & Flour",
+  "size": "10 kg",
+  "price_paise": 56000
+ },
+ {
+  "name": "Pillsbury Chakki Atta",
+  "brand": "Pillsbury",
+  "category": "Atta & Flour",
+  "size": "5 kg",
+  "price_paise": 28500
+ },
+ {
+  "name": "Fortune Chakki Atta",
+  "brand": "Fortune",
+  "category": "Atta & Flour",
+  "size": "5 kg",
+  "price_paise": 27000
+ },
+ {
+  "name": "Rajdhani Besan",
+  "brand": "Rajdhani",
+  "category": "Atta & Flour",
+  "size": "500 g",
+  "price_paise": 6500
+ },
+ {
+  "name": "Maida",
+  "brand": null,
+  "category": "Atta & Flour",
+  "size": "1 kg",
+  "price_paise": 4500
+ },
+ {
+  "name": "Suji",
+  "brand": null,
+  "category": "Atta & Flour",
+  "size": "500 g",
+  "price_paise": 3000
+ },
+ {
+  "name": "India Gate Basmati Rice",
+  "brand": "India Gate",
+  "category": "Rice",
+  "size": "1 kg",
+  "price_paise": 18000
+ },
+ {
+  "name": "India Gate Basmati Rice",
+  "brand": "India Gate",
+  "category": "Rice",
+  "size": "5 kg",
+  "price_paise": 85000
+ },
+ {
+  "name": "Daawat Rozana Basmati Rice",
+  "brand": "Daawat",
+  "category": "Rice",
+  "size": "5 kg",
+  "price_paise": 52000
+ },
+ {
+  "name": "Sona Masoori Rice",
+  "brand": null,
+  "category": "Rice",
+  "size": "1 kg",
+  "price_paise": 6500
+ },
+ {
+  "name": "Kolam Rice",
+  "brand": null,
+  "category": "Rice",
+  "size": "1 kg",
+  "price_paise": 7000
+ },
+ {
+  "name": "Poha",
+  "brand": null,
+  "category": "Rice",
+  "size": "500 g",
+  "price_paise": 4000
+ },
+ {
+  "name": "Tata Sampann Toor Dal",
+  "brand": "Tata Sampann",
+  "category": "Dal & Pulses",
+  "size": "1 kg",
+  "price_paise": 17500
+ },
+ {
+  "name": "Moong Dal",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "1 kg",
+  "price_paise": 14000
+ },
+ {
+  "name": "Chana Dal",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "1 kg",
+  "price_paise": 11000
+ },
+ {
+  "name": "Masoor Dal",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "1 kg",
+  "price_paise": 12000
+ },
+ {
+  "name": "Urad Dal",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "1 kg",
+  "price_paise": 15000
+ },
+ {
+  "name": "Rajma",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "500 g",
+  "price_paise": 9000
+ },
+ {
+  "name": "Kabuli Chana",
+  "brand": null,
+  "category": "Dal & Pulses",
+  "size": "500 g",
+  "price_paise": 8500
+ },
+ {
+  "name": "Fortune Sunflower Oil",
+  "brand": "Fortune",
+  "category": "Oil & Ghee",
+  "size": "1 l",
+  "price_paise": 15500
+ },
+ {
+  "name": "Fortune Mustard Oil",
+  "brand": "Fortune",
+  "category": "Oil & Ghee",
+  "size": "1 l",
+  "price_paise": 17500
+ },
+ {
+  "name": "Saffola Gold Oil",
+  "brand": "Saffola",
+  "category": "Oil & Ghee",
+  "size": "1 l",
+  "price_paise": 19500
+ },
+ {
+  "name": "Dhara Groundnut Oil",
+  "brand": "Dhara",
+  "category": "Oil & Ghee",
+  "size": "1 l",
+  "price_paise": 21000
+ },
+ {
+  "name": "Parachute Coconut Oil",
+  "brand": "Parachute",
+  "category": "Oil & Ghee",
+  "size": "500 ml",
+  "price_paise": 19000
+ },
+ {
+  "name": "Tata Salt",
+  "brand": "Tata",
+  "category": "Sugar & Salt",
+  "size": "1 kg",
+  "price_paise": 2800
+ },
+ {
+  "name": "Tata Rock Salt",
+  "brand": "Tata",
+  "category": "Sugar & Salt",
+  "size": "1 kg",
+  "price_paise": 7500
+ },
+ {
+  "name": "Sugar",
+  "brand": null,
+  "category": "Sugar & Salt",
+  "size": "1 kg",
+  "price_paise": 4500
+ },
+ {
+  "name": "Madhur Sugar",
+  "brand": "Madhur",
+  "category": "Sugar & Salt",
+  "size": "1 kg",
+  "price_paise": 5500
+ },
+ {
+  "name": "Gur",
+  "brand": null,
+  "category": "Sugar & Salt",
+  "size": "500 g",
+  "price_paise": 5000
+ },
+ {
+  "name": "MDH Deggi Mirch",
+  "brand": "MDH",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 8500
+ },
+ {
+  "name": "Everest Turmeric Powder",
+  "brand": "Everest",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Everest Garam Masala",
+  "brand": "Everest",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 9000
+ },
+ {
+  "name": "Catch Red Chilli Powder",
+  "brand": "Catch",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 4500
+ },
+ {
+  "name": "MDH Chana Masala",
+  "brand": "MDH",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 8000
+ },
+ {
+  "name": "Jeera",
+  "brand": null,
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 6000
+ },
+ {
+  "name": "Rai",
+  "brand": null,
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 2000
+ },
+ {
+  "name": "Dhaniya Powder",
+  "brand": "Everest",
+  "category": "Spices",
+  "size": "100 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Tata Tea Gold",
+  "brand": "Tata",
+  "category": "Beverages",
+  "size": "250 g",
+  "price_paise": 16500
+ },
+ {
+  "name": "Red Label Tea",
+  "brand": "Brooke Bond",
+  "category": "Beverages",
+  "size": "250 g",
+  "price_paise": 15000
+ },
+ {
+  "name": "Taj Mahal Tea",
+  "brand": "Brooke Bond",
+  "category": "Beverages",
+  "size": "250 g",
+  "price_paise": 21000
+ },
+ {
+  "name": "Nescafe Classic",
+  "brand": "Nescafe",
+  "category": "Beverages",
+  "size": "50 g",
+  "price_paise": 19000
+ },
+ {
+  "name": "Bru Instant Coffee",
+  "brand": "Bru",
+  "category": "Beverages",
+  "size": "50 g",
+  "price_paise": 13000
+ },
+ {
+  "name": "Bournvita",
+  "brand": "Cadbury",
+  "category": "Beverages",
+  "size": "500 g",
+  "price_paise": 24500
+ },
+ {
+  "name": "Horlicks",
+  "brand": "Horlicks",
+  "category": "Beverages",
+  "size": "500 g",
+  "price_paise": 26000
+ },
+ {
+  "name": "Coca-Cola",
+  "brand": "Coca-Cola",
+  "category": "Beverages",
+  "size": "750 ml",
+  "price_paise": 4000
+ },
+ {
+  "name": "Thums Up",
+  "brand": "Thums Up",
+  "category": "Beverages",
+  "size": "750 ml",
+  "price_paise": 4000
+ },
+ {
+  "name": "Sprite",
+  "brand": "Sprite",
+  "category": "Beverages",
+  "size": "750 ml",
+  "price_paise": 4000
+ },
+ {
+  "name": "Frooti",
+  "brand": "Frooti",
+  "category": "Beverages",
+  "size": "600 ml",
+  "price_paise": 3500
+ },
+ {
+  "name": "Bisleri Water",
+  "brand": "Bisleri",
+  "category": "Beverages",
+  "size": "1 l",
+  "price_paise": 2000
+ },
+ {
+  "name": "Parle-G Biscuits",
+  "brand": "Parle",
+  "category": "Biscuits",
+  "size": "250 g",
+  "price_paise": 2500
+ },
+ {
+  "name": "Britannia Marie Gold",
+  "brand": "Britannia",
+  "category": "Biscuits",
+  "size": "250 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Britannia Good Day",
+  "brand": "Britannia",
+  "category": "Biscuits",
+  "size": "200 g",
+  "price_paise": 4000
+ },
+ {
+  "name": "Sunfeast Dark Fantasy",
+  "brand": "Sunfeast",
+  "category": "Biscuits",
+  "size": "75 g",
+  "price_paise": 4000
+ },
+ {
+  "name": "Oreo",
+  "brand": "Cadbury",
+  "category": "Biscuits",
+  "size": "120 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Monaco",
+  "brand": "Parle",
+  "category": "Biscuits",
+  "size": "200 g",
+  "price_paise": 3500
+ },
+ {
+  "name": "Lays Classic Salted",
+  "brand": "Lays",
+  "category": "Snacks",
+  "size": "50 g",
+  "price_paise": 2000
+ },
+ {
+  "name": "Kurkure Masala Munch",
+  "brand": "Kurkure",
+  "category": "Snacks",
+  "size": "90 g",
+  "price_paise": 2000
+ },
+ {
+  "name": "Haldiram Aloo Bhujia",
+  "brand": "Haldiram",
+  "category": "Snacks",
+  "size": "200 g",
+  "price_paise": 5500
+ },
+ {
+  "name": "Haldiram Moong Dal",
+  "brand": "Haldiram",
+  "category": "Snacks",
+  "size": "200 g",
+  "price_paise": 5500
+ },
+ {
+  "name": "Bingo Mad Angles",
+  "brand": "Bingo",
+  "category": "Snacks",
+  "size": "66 g",
+  "price_paise": 2000
+ },
+ {
+  "name": "Cadbury Dairy Milk",
+  "brand": "Cadbury",
+  "category": "Snacks",
+  "size": "50 g",
+  "price_paise": 5000
+ },
+ {
+  "name": "Maggi Masala Noodles",
+  "brand": "Maggi",
+  "category": "Instant Food",
+  "size": "70 g",
+  "price_paise": 1400
+ },
+ {
+  "name": "Maggi Masala Noodles",
+  "brand": "Maggi",
+  "category": "Instant Food",
+  "size": "280 g",
+  "price_paise": 5600
+ },
+ {
+  "name": "Yippee Noodles",
+  "brand": "Sunfeast",
+  "category": "Instant Food",
+  "size": "70 g",
+  "price_paise": 1400
+ },
+ {
+  "name": "Kissan Tomato Ketchup",
+  "brand": "Kissan",
+  "category": "Instant Food",
+  "size": "500 g",
+  "price_paise": 13000
+ },
+ {
+  "name": "MTR Gulab Jamun Mix",
+  "brand": "MTR",
+  "category": "Instant Food",
+  "size": "175 g",
+  "price_paise": 9500
+ },
+ {
+  "name": "Britannia Bread",
+  "brand": "Britannia",
+  "category": "Bakery",
+  "size": "400 g",
+  "price_paise": 4500
+ },
+ {
+  "name": "Harvest Gold Brown Bread",
+  "brand": "Harvest Gold",
+  "category": "Bakery",
+  "size": "400 g",
+  "price_paise": 5500
+ },
+ {
+  "name": "Pav",
+  "brand": null,
+  "category": "Bakery",
+  "size": "6 pcs",
+  "price_paise": 3000
+ },
+ {
+  "name": "Rusk",
+  "brand": "Britannia",
+  "category": "Bakery",
+  "size": "200 g",
+  "price_paise": 4000
+ },
+ {
+  "name": "Eggs",
+  "brand": null,
+  "category": "Bakery",
+  "size": "6 pcs",
+  "price_paise": 4800
+ },
+ {
+  "name": "Colgate Strong Teeth",
+  "brand": "Colgate",
+  "category": "Personal Care",
+  "size": "200 g",
+  "price_paise": 11000
+ },
+ {
+  "name": "Pepsodent",
+  "brand": "Pepsodent",
+  "category": "Personal Care",
+  "size": "150 g",
+  "price_paise": 9000
+ },
+ {
+  "name": "Lifebuoy Soap",
+  "brand": "Lifebuoy",
+  "category": "Personal Care",
+  "size": "4 x 100 g",
+  "price_paise": 14000
+ },
+ {
+  "name": "Lux Soap",
+  "brand": "Lux",
+  "category": "Personal Care",
+  "size": "3 x 100 g",
+  "price_paise": 12000
+ },
+ {
+  "name": "Dettol Soap",
+  "brand": "Dettol",
+  "category": "Personal Care",
+  "size": "3 x 75 g",
+  "price_paise": 13500
+ },
+ {
+  "name": "Clinic Plus Shampoo",
+  "brand": "Clinic Plus",
+  "category": "Personal Care",
+  "size": "175 ml",
+  "price_paise": 12000
+ },
+ {
+  "name": "Head & Shoulders Shampoo",
+  "brand": "Head & Shoulders",
+  "category": "Personal Care",
+  "size": "180 ml",
+  "price_paise": 21000
+ },
+ {
+  "name": "Surf Excel Easy Wash",
+  "brand": "Surf Excel",
+  "category": "Household",
+  "size": "1 kg",
+  "price_paise": 14000
+ },
+ {
+  "name": "Tide Detergent",
+  "brand": "Tide",
+  "category": "Household",
+  "size": "1 kg",
+  "price_paise": 12000
+ },
+ {
+  "name": "Rin Bar",
+  "brand": "Rin",
+  "category": "Household",
+  "size": "250 g",
+  "price_paise": 2500
+ },
+ {
+  "name": "Vim Bar",
+  "brand": "Vim",
+  "category": "Household",
+  "size": "300 g",
+  "price_paise": 3000
+ },
+ {
+  "name": "Vim Liquid",
+  "brand": "Vim",
+  "category": "Household",
+  "size": "500 ml",
+  "price_paise": 11000
+ },
+ {
+  "name": "Harpic",
+  "brand": "Harpic",
+  "category": "Household",
+  "size": "500 ml",
+  "price_paise": 10500
+ },
+ {
+  "name": "Lizol Floor Cleaner",
+  "brand": "Lizol",
+  "category": "Household",
+  "size": "500 ml",
+  "price_paise": 11500
+ },
+ {
+  "name": "Good Knight Refill",
+  "brand": "Good Knight",
+  "category": "Household",
+  "size": "45 ml",
+  "price_paise": 8500
+ },
+ {
+  "name": "Matchbox",
+  "brand": "Ship",
+  "category": "Household",
+  "size": "10 pcs",
+  "price_paise": 1000
+ },
+ {
+  "name": "Agarbatti",
+  "brand": "Cycle",
+  "category": "Household",
+  "size": "1 pack",
+  "price_paise": 5000
+ }
+]

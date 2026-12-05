@@ -14,3 +14,4 @@ class Settings(BaseSettings):
     deepgram_api_key: SecretStr | None = None
     llm_api_key: SecretStr | None = None
     database_url: str = "postgresql://localhost/bolo"
+    shop_api_token: SecretStr | None = None
