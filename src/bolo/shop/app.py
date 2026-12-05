@@ -1,12 +1,17 @@
+import hashlib
+import hmac
 import re
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.staticfiles import StaticFiles
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -14,9 +19,17 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from bolo.config import Settings
 from bolo.shop.db import init_db
+from bolo.shop.events import OrderEvents
 from bolo.shop.search import parse, quantity_in_base, size_in_base
 
 OrderStatus = Literal["confirmed", "packed", "delivered", "cancelled"]
+# Allowed status changes from the dashboard; delivered and cancelled are final.
+NEXT_STATUS: dict[str, set[str]] = {
+    "confirmed": {"packed", "cancelled"},
+    "packed": {"delivered", "cancelled"},
+}
+DASHBOARD_COOKIE = "bolo_dashboard"
+DASHBOARD_DIR = Path(__file__).parent / "dashboard"
 
 
 def _indian_mobile(v: str) -> str:
@@ -76,6 +89,14 @@ class OrderIn(BaseModel):
     payment: Literal["cash", "upi"]
 
 
+class StatusIn(BaseModel):
+    status: OrderStatus
+
+
+class LoginIn(BaseModel):
+    token: str = Field(max_length=200)
+
+
 class OrderItem(BaseModel):
     product_id: int
     name: str
@@ -100,12 +121,27 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
     token = api_token or (
         settings.shop_api_token.get_secret_value() if settings.shop_api_token else None
     )
-    bearer = HTTPBearer()
+    bearer = HTTPBearer(auto_error=False)
+    events = OrderEvents()
+
+    def valid(candidate: str | None) -> bool:
+        return bool(token and candidate and secrets.compare_digest(candidate, token))
+
+    def session_value() -> str:
+        # Derived from the token, so a leaked cookie can't be replayed as a bearer token.
+        assert token
+        return hmac.new(token.encode(), b"bolo-dashboard-session", hashlib.sha256).hexdigest()
+
+    def valid_session(cookie: str | None) -> bool:
+        return bool(token and cookie and secrets.compare_digest(cookie, session_value()))
 
     def require_token(
-        creds: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
+        creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        bolo_dashboard: Annotated[str | None, Cookie()] = None,
     ) -> None:
-        if token is None or not secrets.compare_digest(creds.credentials, token):
+        # Bearer for the agent; an HttpOnly cookie for the browser, where EventSource
+        # can't send headers.
+        if not (valid(creds.credentials if creds else None) or valid_session(bolo_dashboard)):
             raise HTTPException(401, "invalid token")
 
     @asynccontextmanager
@@ -121,7 +157,25 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             app.state.pool = pool
             yield
 
-    app = FastAPI(title="Bolo shop", lifespan=lifespan, dependencies=[Depends(require_token)])
+    app = FastAPI(title="Bolo shop", lifespan=lifespan)
+    api = APIRouter(dependencies=[Depends(require_token)])
+
+    @app.post("/auth/login", status_code=204)
+    async def login(body: LoginIn, request: Request, response: Response) -> None:
+        if not valid(body.token):
+            raise HTTPException(401, "invalid token")
+        response.set_cookie(
+            DASHBOARD_COOKIE,
+            session_value(),
+            httponly=True,
+            samesite="strict",  # also the CSRF guard for the cookie-authenticated PATCH
+            secure=request.url.scheme == "https",
+            max_age=12 * 3600,
+        )
+
+    @app.post("/auth/logout", status_code=204)
+    async def logout(response: Response) -> None:
+        response.delete_cookie(DASHBOARD_COOKIE)
 
     async def conn(request: Request) -> AsyncIterator[AsyncConnection[dict[str, Any]]]:
         async with request.app.state.pool.connection() as c:
@@ -129,7 +183,7 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
 
     Conn = Annotated[AsyncConnection[dict[str, Any]], Depends(conn)]
 
-    @app.get("/products")
+    @api.get("/products")
     async def list_products(db: Conn, category: str | None = None) -> list[Product]:
         cur = await db.execute(
             "select * from products where %(c)s::text is null or category = %(c)s order by id",
@@ -137,7 +191,7 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
         )
         return [Product.model_validate(r) for r in await cur.fetchall()]
 
-    @app.get("/products/search")
+    @api.get("/products/search")
     async def search_products(
         db: Conn, q: Annotated[str, Query(min_length=1, max_length=200)], limit: int = 5
     ) -> SearchResult:
@@ -161,14 +215,14 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
             results=[SearchHit(**r) for r in rows[: max(1, min(limit, 20))]],
         )
 
-    @app.get("/products/{product_id}")
+    @api.get("/products/{product_id}")
     async def get_product(db: Conn, product_id: int) -> Product:
         cur = await db.execute("select * from products where id = %s", (product_id,))
         if not (row := await cur.fetchone()):
             raise HTTPException(404, "product not found")
         return Product.model_validate(row)
 
-    @app.put("/customers/{phone}")
+    @api.put("/customers/{phone}")
     async def upsert_customer(db: Conn, phone: Phone, body: CustomerIn) -> Customer:
         cur = await db.execute(
             "insert into customers (phone, name, address) values (%s, %s, %s)"
@@ -182,14 +236,14 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
         assert row is not None
         return Customer(**row)
 
-    @app.get("/customers/{phone}")
+    @api.get("/customers/{phone}")
     async def get_customer(db: Conn, phone: Phone) -> Customer:
         cur = await db.execute("select * from customers where phone = %s", (phone,))
         if not (row := await cur.fetchone()):
             raise HTTPException(404, "customer not found")
         return Customer(**row)
 
-    @app.post("/orders", status_code=201)
+    @api.post("/orders", status_code=201)
     async def create_order(db: Conn, body: OrderIn) -> Order:
         ids = [i.product_id for i in body.items]
         if len(set(ids)) != len(ids):
@@ -222,13 +276,39 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
                     " values (%s, %s, %s, %s)",
                     [(order["id"], i.product_id, i.qty, prices[i.product_id]) for i in body.items],
                 )
+        events.publish(order["id"])
         return await _get_order(db, order["id"])
 
-    @app.get("/orders/{order_id}")
+    @api.get("/orders/events", response_class=EventSourceResponse)
+    async def order_events(request: Request) -> AsyncIterator[ServerSentEvent]:
+        """One `order` event with the full order each time one is created or changes.
+        Clients load GET /orders first and again after a reconnect."""
+        async with events.subscribe() as changed:
+            while True:
+                order_id = await changed.get()
+                async with request.app.state.pool.connection() as db:
+                    order = await _get_order(db, order_id)
+                yield ServerSentEvent(event="order", id=str(order_id), data=order)
+
+    @api.patch("/orders/{order_id}")
+    async def set_status(db: Conn, order_id: int, body: StatusIn) -> Order:
+        async with db.transaction():
+            cur = await db.execute(
+                "select status from orders where id = %s for update", (order_id,)
+            )
+            if not (row := await cur.fetchone()):
+                raise HTTPException(404, "order not found")
+            if body.status not in NEXT_STATUS.get(row["status"], set()):
+                raise HTTPException(409, f"can't go from {row['status']} to {body.status}")
+            await db.execute("update orders set status = %s where id = %s", (body.status, order_id))
+        events.publish(order_id)
+        return await _get_order(db, order_id)
+
+    @api.get("/orders/{order_id}")
     async def get_order(db: Conn, order_id: int) -> Order:
         return await _get_order(db, order_id)
 
-    @app.get("/orders")
+    @api.get("/orders")
     async def list_orders(db: Conn, status: OrderStatus | None = None) -> list[Order]:
         cur = await db.execute(
             "select id from orders where %(s)s::text is null or status = %(s)s"
@@ -237,6 +317,8 @@ def create_app(database_url: str | None = None, api_token: str | None = None) ->
         )
         return await _get_orders(db, [r["id"] for r in await cur.fetchall()])
 
+    app.include_router(api)
+    app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")
     return app
 
 
