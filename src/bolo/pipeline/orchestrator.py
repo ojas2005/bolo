@@ -12,7 +12,7 @@ the LLM, TTS and playout together.
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing
 
 from bolo.dialogue.speech import speakable
@@ -138,7 +138,7 @@ class Conversation:
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
 
-    async def _think(self, trace: TurnTrace) -> AsyncIterator[str]:
+    async def _think(self, trace: TurnTrace) -> AsyncGenerator[str]:
         """LLM tokens for this turn; on any failure the caller hears the fallback line,
         never silence."""
         try:
@@ -150,14 +150,16 @@ class Conversation:
             log.exception("call %s turn %s: LLM failed", self.call_id, trace.turn_no)
             yield f" {FALLBACK}"
 
-    async def _say(self, tokens: AsyncIterator[str], trace: TurnTrace) -> str:
+    async def _say(self, tokens: AsyncGenerator[str], trace: TurnTrace) -> str:
         """Speaks a token stream phrase by phrase; returns the text sent to TTS."""
         phrase_q: asyncio.Queue[str | None] = asyncio.Queue(PHRASE_QUEUE)
         audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(AUDIO_QUEUE)
         spoken: list[str] = []
 
         async def chunk() -> None:
-            async with aclosing(phrases(tokens)) as stream:
+            # Close the token stream explicitly too (and with it the provider's HTTP stream)
+            # rather than relying on garbage collection when a reply is cancelled.
+            async with aclosing(tokens), aclosing(phrases(tokens)) as stream:
                 async for phrase in stream:
                     trace.mark("first_phrase")
                     await phrase_q.put(speakable(phrase))
@@ -186,5 +188,5 @@ class Conversation:
         return " ".join(spoken)
 
 
-async def _once(text: str) -> AsyncIterator[str]:
+async def _once(text: str) -> AsyncGenerator[str]:
     yield text

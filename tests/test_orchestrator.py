@@ -195,3 +195,34 @@ async def test_no_turn_without_a_final_transcript() -> None:
     convo = conversation(llm, SilentStt([]), tts, FakeOut(tts))
     await convo.run(frames("SSS...."))
     assert convo.history == [] and llm.histories == []
+
+
+async def test_cancelling_a_reply_closes_the_llm_stream_at_once() -> None:
+    class ClosingLlm(FakeLlm):
+        closed = False
+
+        async def stream(
+            self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
+        ) -> AsyncGenerator[str]:
+            try:
+                for i in range(1000):
+                    yield f"shabd{i}, "
+            finally:
+                ClosingLlm.closed = True
+
+    class SlowOut(FakeOut):
+        mid_reply = asyncio.Event()
+
+        async def play(self, chunk: bytes) -> None:
+            await super().play(chunk)
+            if len(self.played) == 5:
+                self.mid_reply.set()
+
+    tts = FakeTts()
+    out = SlowOut(tts, delay=0.01)  # slow playout: the chunker ends up blocked on a full queue
+    convo = conversation(ClosingLlm([]), FakeStt(["kuch"]), tts, out)
+    call = asyncio.create_task(convo.run(frames("SSS...")))
+    await out.mid_reply.wait()
+    call.cancel()  # hang-up or barge-in mid-reply
+    await asyncio.gather(call, return_exceptions=True)
+    assert ClosingLlm.closed, "the provider stream must close now, not at garbage collection"
