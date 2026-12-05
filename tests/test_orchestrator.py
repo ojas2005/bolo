@@ -56,6 +56,10 @@ class FakeLlm:
         self.replies, self.delay = list(replies), token_delay
         self.histories: list[list[ChatTurn]] = []
         self.finished: list[float] = []
+        self.warmed = False
+
+    async def warm(self) -> None:
+        self.warmed = True
 
     async def stream(
         self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
