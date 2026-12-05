@@ -15,3 +15,13 @@ These files are snapshots from 5 December 2026. The live, editable versions are:
 - Explainer page: https://claude.ai/artifact/AQMRX2zEe718Sjz3aE8vvE
 - BRD, PRD and system design: https://claude.ai/artifact/JegSDmy9jN9Mdzc2a9b8tu
 - Story points sheet: https://claude.ai/artifact/LNNVZpxVZUfG7TRdoCfS6u
+
+## Development
+
+```bash
+uv sync            # install Python 3.12 deps
+cp .env.example .env   # add your keys locally; .env is gitignored
+uv run pytest
+```
+
+CI runs ruff, mypy (strict), pytest and a gitleaks secret scan on every push.
