@@ -11,6 +11,13 @@ class LlmRefusal(Exception):
     """The model declined to answer; the pipeline should speak a fallback line."""
 
 
+MAX_TOOL_ROUNDS = 6  # a turn needing more than this is a loop, not an order
+
+
+class ToolLoopError(Exception):
+    """The model kept calling tools without finishing the reply."""
+
+
 class ToolRunner(Protocol):
     """Tools the model may call during a reply. Definitions use JSON Schema inputs."""
 

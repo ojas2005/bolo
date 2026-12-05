@@ -13,5 +13,7 @@ class Settings(BaseSettings):
     sarvam_api_key: SecretStr | None = None
     deepgram_api_key: SecretStr | None = None
     llm_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
     database_url: str = "postgresql://localhost/bolo"
     shop_api_token: SecretStr | None = None
