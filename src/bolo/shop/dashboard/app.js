@@ -224,43 +224,58 @@ function connect() {
   });
 }
 
+const LATE_MINUTES = 15; // a New order waiting this long turns haldi
+
+function waited(placed) {
+  const minutes = Math.floor((Date.now() - placed) / 60000);
+  if (minutes < 1) return { text: 'just now', minutes };
+  if (minutes < 60) return { text: `${minutes} min`, minutes };
+  return { text: `${Math.floor(minutes / 60)} h ${minutes % 60} min`, minutes };
+}
+
 function card(order) {
   const article = node('article', `order ${order.status}`);
   article.id = `order-${order.id}`;
   article.setAttribute('aria-labelledby', `order-title-${order.id}`);
-  if (highlights.has(order.id)) {
-    article.classList.add('new-arrival');
-    const border = node('span', 'arrival-border');
-    border.setAttribute('aria-hidden', 'true');
-    border.append(node('span'));
-    article.append(border);
-  }
+  if (highlights.has(order.id)) article.classList.add('new-arrival');
   const top = node('div', 'order-top');
   const title = node('h3', '', `#${order.id}`);
   title.id = `order-title-${order.id}`;
   title.tabIndex = -1;
   const placed = new Date(order.created_at);
-  const time = node('time', '', indiaDay.format(placed) === indiaDay.format(new Date())
-    ? indiaTime.format(placed).toLowerCase() : indiaDate.format(placed));
+  const today = indiaDay.format(placed) === indiaDay.format(new Date());
+  let when = today ? indiaTime.format(placed).toLowerCase() : indiaDate.format(placed);
+  const open = order.status === 'confirmed' || order.status === 'packed';
+  const wait = waited(placed);
+  if (open && today) when += ` · ${wait.text}`;
+  const time = node('time', '', when);
   time.dateTime = order.created_at;
   time.title = `${indiaDate.format(placed)}, ${indiaTime.format(placed)} IST`;
+  if (order.status === 'confirmed' && wait.minutes >= LATE_MINUTES) time.classList.add('late');
   top.append(title, time);
-  const phone = node('a', 'phone', order.phone);
+  // "+919876543210" -> "+91 98765 43210", easier to read out or dial; other formats pass through.
+  const phone = node('a', 'phone', String(order.phone).replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2'));
   phone.href = `tel:${String(order.phone).replace(/[^+\d]/g, '')}`;
   phone.dataset.focus = `${order.id}-phone`;
-  const badges = node('div', 'badges');
-  badges.append(node('span', 'badge', order.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'),
-    node('span', 'badge', order.payment === 'upi' ? 'UPI' : 'Cash'));
-  if (order.status === 'delivered' || order.status === 'cancelled') {
-    badges.append(node('span', 'badge status-badge', order.status === 'cancelled' ? 'Cancelled' : 'Delivered'));
+  const meta = node('p', 'meta', [
+    order.fulfilment === 'delivery' ? 'Delivery' : 'Pickup',
+    order.payment === 'upi' ? 'UPI' : 'Cash',
+  ].join(' · '));
+  if (!open) {
+    meta.append(' · ', node('span', 'state', order.status === 'cancelled' ? 'Cancelled' : 'Delivered'));
   }
   const items = node('ul', 'items');
   for (const item of order.items) {
-    items.append(node('li', '', `${item.qty} x ${item.name} ${item.size}`));
+    const line = node('li');
+    const name = node('span', 'name', `${item.name} `);
+    name.append(node('span', 'size', item.size));
+    line.append(node('span', 'qty', `${item.qty}×`), name,
+      node('span', 'amount', rupees(item.price_paise * item.qty)));
+    items.append(line);
   }
   const total = node('div', 'order-total');
   total.append(node('span', '', 'Total'), node('strong', '', rupees(order.total_paise)));
-  article.append(top, phone, badges, items, total);
+  article.append(top, phone, meta, items, total);
   if (order.status === 'confirmed' || order.status === 'packed') {
     const actions = node('div', 'actions');
     const next = order.status === 'confirmed' ? 'packed' : 'delivered';
@@ -283,7 +298,8 @@ function card(order) {
 // Presentation only: snapshot the visible geometry before the existing render.
 // Keep arrival timestamps on the DOM so ordinary updates do not restart the glow.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const motionTiming = { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)' };
+const motionTiming = { duration: 300, easing: 'cubic-bezier(.23,1,.32,1)' };
+const ARRIVAL_MS = 6000; // matches the settle animation in style.css
 
 function captureBoardMotion() {
   const cards = new Map([...document.querySelectorAll('.order')].map((element) => [
@@ -308,7 +324,7 @@ function animateBoard({ cards, counts }) {
     if (element.classList.contains('new-arrival')) {
       const arrivedAt = before?.arrivedAt || String(now);
       element.dataset.arrivedAt = arrivedAt;
-      element.style.setProperty('--arrival-delay', `${-Math.min(now - Number(arrivedAt), 3000)}ms`);
+      element.style.setProperty('--arrival-delay', `${-Math.min(now - Number(arrivedAt), ARRIVAL_MS)}ms`);
     }
     if (reducedMotion.matches) continue;
     if (before) {
@@ -326,7 +342,7 @@ function animateBoard({ cards, counts }) {
       }
     } else if (element.classList.contains('new-arrival')) {
       element.animate([
-        { transform: 'translateY(16px)', opacity: 0 },
+        { transform: 'translateY(8px)', opacity: 0 },
         { transform: 'translateY(0)', opacity: 1 },
       ], motionTiming);
     }
@@ -358,13 +374,16 @@ function render() {
   const focusKey = focused?.dataset.focus;
   const focusOrder = focused?.closest('.order')?.id;
   const sorted = [...orders.values()].sort((a, b) => b.id - a.id);
+  // New and Packed are queues: the order waiting longest goes first. Done is history: newest first.
+  const queue = (status) => sorted.filter((o) => o.status === status).reverse();
   const lanes = [
-    ['new', sorted.filter((o) => o.status === 'confirmed'), 'No new orders', 'Incoming orders will appear here.'],
-    ['packed', sorted.filter((o) => o.status === 'packed'), 'Nothing waiting', 'Packed orders are ready to hand over.'],
+    ['new', queue('confirmed'), 'No new orders', 'Incoming orders will appear here.'],
+    ['packed', queue('packed'), 'Nothing waiting', 'Packed orders are ready to hand over.'],
     ['done', sorted.filter((o) => ['delivered', 'cancelled'].includes(o.status)).slice(0, 20), 'No completed orders', 'Delivered and cancelled orders appear here.'],
   ];
   for (const [lane, list, heading, description] of lanes) {
     $(`${lane}-count`).textContent = list.length;
+    $(`${lane}-count`).classList.toggle('has', list.length > 0);
     const content = list.map(card);
     if (!content.length) {
       const empty = node('p', 'empty');
