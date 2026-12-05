@@ -29,6 +29,7 @@ async def test_tools_against_real_backend_round_trip_under_50ms(shop: httpx.Asyn
         await run(t, "update_item", product_id=atta["id"], qty=2)
         await run(t, "get_cart")
         await run(t, "start_read_back")
+        t.session.caller_turn()
         await run(t, "accept_read_back")
         await run(t, "set_fulfilment", mode="delivery", payment="upi", address="Sector 12")
         done = await run(t, "confirm_order")

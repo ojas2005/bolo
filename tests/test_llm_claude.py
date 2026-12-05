@@ -96,7 +96,7 @@ async def test_tool_round_trip_then_spoken_answer() -> None:
     p = _provider([first, _sse("end_turn", ("text", "Amul Taaza 27 rupaye."))], seen)
     tools = Tools()
     out = [t async for t in p.stream("sys", [{"role": "user", "content": "taaza"}], tools)]
-    assert out == ["Ek second. ", "Amul Taaza 27 rupaye."]
+    assert out == ["Ek second. ", "Amul Taaza 27 rupaye."]  # already spaced: nothing added
     assert tools.calls == [("search_catalog", {"query": "amul taaza"})]
     assert seen[0]["tools"] == Tools.definitions
     second = seen[1]["messages"]
@@ -168,3 +168,10 @@ async def test_bad_tool_json_retried_only_if_nothing_was_spoken(
     else:
         _ = [t async for t in p.stream("s", history, Tools())]
         assert len(seen) == 2  # silent round re-issued
+
+
+async def test_rounds_are_separated_by_a_space() -> None:
+    first = _sse("tool_use", ("text", "Sahi hai?"), ("tool_use", "t1", "search_catalog", "{}"))
+    p = _provider([first, _sse("end_turn", ("text", "Delivery ya pickup?"))], [])
+    out = [t async for t in p.stream("s", [{"role": "user", "content": "x"}], Tools())]
+    assert "".join(out) == "Sahi hai? Delivery ya pickup?"
