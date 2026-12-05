@@ -6,7 +6,8 @@ plus whether each call ended with the expected order. Calls the Claude API: cost
     BOLO_EVAL_DATABASE_URL=postgresql://localhost/bolo_eval uv run python eval/prompt_eval.py
 
 The eval database is wiped on every run, so it must be its own database.
-Credentials: BOLO_LLM_API_KEY in .env, else the Anthropic SDK's own lookup (ANTHROPIC_API_KEY).
+LLM: Groq when BOLO_GROQ_API_KEY is set (model BOLO_GROQ_MODEL), else Claude with
+BOLO_LLM_API_KEY or the Anthropic SDK's own credential lookup.
 """
 
 import asyncio
@@ -23,8 +24,9 @@ from bolo.dialogue.order import CallState, OrderSession
 from bolo.dialogue.prompt import greeting, system_prompt
 from bolo.dialogue.speech import amount_issues
 from bolo.dialogue.tools import HttpShopClient, OrderTools
-from bolo.llm import ChatTurn
+from bolo.llm import ChatTurn, LlmProvider
 from bolo.llm.claude import ClaudeProvider
+from bolo.llm.groq import GroqProvider
 from bolo.shop.app import create_app
 
 SHOP = "Sharma Kirana Store"
@@ -90,7 +92,7 @@ SCRIPTS: list[tuple[list[str], dict[tuple[str, str], int] | str]] = [
 
 
 async def run_call(
-    llm: ClaudeProvider, shop: HttpShopClient, lines: list[str]
+    llm: LlmProvider, shop: HttpShopClient, lines: list[str]
 ) -> tuple[list[str], OrderSession]:
     session = OrderSession("+919876543210")
     tools = OrderTools(session, shop)
@@ -119,8 +121,14 @@ async def main() -> int:
         return 2
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as c:
         await c.execute("drop table if exists order_items, orders, customers, products cascade")
-    key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
-    llm = ClaudeProvider(client=AsyncAnthropic(api_key=key) if key else None)
+    llm: LlmProvider
+    if settings.groq_api_key:
+        llm = GroqProvider.from_key(settings.groq_api_key.get_secret_value(), settings.groq_model)
+        print(f"LLM: Groq {settings.groq_model}")
+    else:
+        key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
+        llm = ClaudeProvider(client=AsyncAnthropic(api_key=key) if key else None)
+        print("LLM: Claude claude-opus-5-5")
     app = create_app(url, api_token=TOKEN)
     words: list[int] = []
     issues: list[str] = []
