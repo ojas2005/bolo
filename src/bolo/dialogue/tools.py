@@ -1,0 +1,225 @@
+"""The ordering tools the LLM calls, backed by the order state machine and the shop API."""
+
+import json
+from typing import Any, Literal, Protocol
+
+import httpx
+from pydantic import BaseModel, Field, ValidationError
+
+from bolo.dialogue.order import Fulfilment, OrderDraft, OrderSession, Product, ToolError
+
+
+class ShopClient(Protocol):
+    async def search(self, query: str) -> dict[str, Any]: ...
+    async def product(self, product_id: int) -> Product | None: ...
+    async def place(self, draft: OrderDraft) -> int: ...
+
+
+class HttpShopClient:
+    """Talks to the shop backend (bolo.shop.app) with its bearer token."""
+
+    def __init__(self, base_url: str, token: str, client: httpx.AsyncClient | None = None):
+        self._http = client or httpx.AsyncClient(base_url=base_url, timeout=2.0)
+        self._http.headers["Authorization"] = f"Bearer {token}"
+
+    async def search(self, query: str) -> dict[str, Any]:
+        r = await self._http.get("/products/search", params={"q": query})
+        r.raise_for_status()
+        body: dict[str, Any] = r.json()
+        return body
+
+    async def product(self, product_id: int) -> Product | None:
+        r = await self._http.get(f"/products/{product_id}")
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        p = r.json()
+        if not p["in_stock"]:
+            return None
+        return Product(p["id"], p["name"], p["size"], p["price_paise"])
+
+    async def place(self, draft: OrderDraft) -> int:
+        f = draft.fulfilment
+        if f.address:
+            r = await self._http.put(f"/customers/{draft.phone}", json={"address": f.address})
+            r.raise_for_status()
+        r = await self._http.post(
+            "/orders",
+            json={
+                "phone": draft.phone,
+                "items": [{"product_id": p, "qty": q} for p, q in draft.lines],
+                "fulfilment": f.mode,
+                "payment": f.payment,
+            },
+        )
+        r.raise_for_status()
+        order_id: int = r.json()["id"]
+        return order_id
+
+
+# --- tool inputs --------------------------------------------------------------------------------
+
+
+class _In(BaseModel, extra="forbid"):
+    pass
+
+
+class SearchCatalog(_In):
+    query: str = Field(min_length=1, max_length=200, description="What the caller asked for")
+
+
+class AddItem(_In):
+    product_id: int
+    qty: int = Field(ge=1, le=100, description="Number of packs")
+
+
+class UpdateItem(_In):
+    product_id: int
+    qty: int = Field(ge=1, le=100)
+
+
+class RemoveItem(_In):
+    product_id: int
+
+
+class SetFulfilment(_In):
+    mode: Literal["delivery", "pickup"]
+    payment: Literal["cash", "upi"] = Field(description="Paid on delivery or pickup")
+    address: str | None = Field(default=None, max_length=500)
+
+
+class Transfer(_In):
+    reason: str = Field(max_length=300)
+
+
+_TOOLS: dict[str, tuple[str, type[_In]]] = {
+    "search_catalog": (
+        "Find products by Hinglish name, brand or quantity. Returns the top 5 with id, name, "
+        "size and price in rupees. Call before adding anything.",
+        SearchCatalog,
+    ),
+    "add_item": ("Add a product that is not yet in the cart.", AddItem),
+    "update_item": ("Change the quantity of a product already in the cart.", UpdateItem),
+    "remove_item": ("Remove a product from the cart.", RemoveItem),
+    "get_cart": ("Current cart lines with ids, quantities and the total in rupees.", _In),
+    "start_read_back": (
+        "Call right before reading the whole order and total back to the caller.",
+        _In,
+    ),
+    "accept_read_back": ("Call when the caller agrees to the order as read back.", _In),
+    "set_fulfilment": (
+        "Record delivery (with address) or pickup, and cash or UPI payment.",
+        SetFulfilment,
+    ),
+    "confirm_order": (
+        "Place the order. Only works after the read-back was accepted and fulfilment is set.",
+        _In,
+    ),
+    "transfer_to_shopkeeper": (
+        "Hand the call to the shopkeeper when you cannot help or the caller asks for a person.",
+        Transfer,
+    ),
+}
+
+
+def _rupees(paise: int) -> float | int:
+    return paise // 100 if paise % 100 == 0 else paise / 100
+
+
+class OrderTools:
+    """ToolRunner for one call."""
+
+    def __init__(self, session: OrderSession, shop: ShopClient) -> None:
+        self.session = session
+        self.shop = shop
+
+    @property
+    def definitions(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "name": name,
+                "description": desc,
+                "input_schema": model.model_json_schema(),
+                "eager_input_streaming": True,  # inputs are validated in run()
+            }
+            for name, (desc, model) in _TOOLS.items()
+        ]
+
+    async def run(self, name: str, args: object) -> tuple[str, bool]:
+        if name not in _TOOLS:
+            return _err("unknown_tool", f"There is no tool called {name}."), True
+        try:
+            parsed = _TOOLS[name][1].model_validate(args)
+        except ValidationError as e:
+            return _err("invalid_input", e.errors(include_url=False)[0]["msg"]), True
+        try:
+            return json.dumps(await getattr(self, f"_{name}")(parsed), ensure_ascii=False), False
+        except ToolError as e:
+            return _err(e.code, e.hint), True
+        except httpx.HTTPError:
+            hint = "The shop system is not responding. Apologise and offer to take a message."
+            return _err("backend_unavailable", hint), True
+
+    async def _search_catalog(self, a: SearchCatalog) -> dict[str, Any]:
+        r = await self.shop.search(a.query)
+        return {
+            "quantity_heard": r["quantity"],
+            "results": [
+                {"id": h["id"], "name": h["name"], "size": h["size"],
+                 "price_rupees": _rupees(h["price_paise"])}
+                for h in r["results"]
+            ],
+        }  # fmt: skip
+
+    async def _add_item(self, a: AddItem) -> dict[str, Any]:
+        if not (product := await self.shop.product(a.product_id)):
+            raise ToolError("unknown_product", "No such product in stock; search again.")
+        self.session.add_item(product, a.qty)
+        return self._cart()
+
+    async def _update_item(self, a: UpdateItem) -> dict[str, Any]:
+        self.session.update_item(a.product_id, a.qty)
+        return self._cart()
+
+    async def _remove_item(self, a: RemoveItem) -> dict[str, Any]:
+        self.session.remove_item(a.product_id)
+        return self._cart()
+
+    async def _get_cart(self, _: _In) -> dict[str, Any]:
+        return self._cart()
+
+    async def _start_read_back(self, _: _In) -> dict[str, Any]:
+        self.session.start_read_back()
+        return self._cart()
+
+    async def _accept_read_back(self, _: _In) -> dict[str, Any]:
+        self.session.accept_read_back()
+        return {"state": self.session.state}
+
+    async def _set_fulfilment(self, a: SetFulfilment) -> dict[str, Any]:
+        self.session.set_fulfilment(Fulfilment(a.mode, a.payment, a.address))
+        return {"fulfilment": a.model_dump()}
+
+    async def _confirm_order(self, _: _In) -> dict[str, Any]:
+        order_id = await self.session.confirm(self.shop.place)
+        return {"order_id": order_id, "total_rupees": _rupees(self.session.total_paise)}
+
+    async def _transfer_to_shopkeeper(self, a: Transfer) -> dict[str, Any]:
+        self.session.transfer(a.reason)
+        return {"state": self.session.state}
+
+    def _cart(self) -> dict[str, Any]:
+        lines = [
+            {"product_id": pid, "name": ln.product.name, "size": ln.product.size, "qty": ln.qty,
+             "line_rupees": _rupees(ln.total_paise)}
+            for pid, ln in self.session.cart.items()
+        ]  # fmt: skip
+        return {
+            "state": self.session.state,
+            "lines": lines,
+            "total_rupees": _rupees(self.session.total_paise),
+        }
+
+
+def _err(code: str, hint: str) -> str:
+    return json.dumps({"error": code, "hint": hint})
