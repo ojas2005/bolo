@@ -1,0 +1,109 @@
+"""Groq chat completions (OpenAI-compatible) behind the LlmProvider interface."""
+
+import json
+from collections.abc import AsyncIterator, Sequence
+from typing import Any, cast
+
+from groq import AsyncGroq, BadRequestError, omit
+
+from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, ToolLoopError, ToolRunner
+
+MAX_TOOL_FORMAT_RETRIES = 2
+
+
+class GroqProvider:
+    def __init__(self, client: AsyncGroq, model: str, max_tokens: int = 1024) -> None:
+        self._client = client
+        self._model = model
+        self._max_tokens = max_tokens
+
+    @classmethod
+    def from_key(cls, api_key: str, model: str) -> "GroqProvider":
+        # The SDK default (60 s timeout, 2 retries) means minutes of silence on a stuck call.
+        return cls(AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1), model)
+
+    async def stream(
+        self, system: str, history: Sequence[ChatTurn], tools: ToolRunner | None = None
+    ) -> AsyncIterator[str]:
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
+        messages += [{"role": t["role"], "content": t["content"]} for t in history]
+        defs = [_function(d) for d in tools.definitions] if tools else None
+        rounds = format_errors = 0
+        while True:
+            text: list[str] = []
+            calls: dict[int, dict[str, str]] = {}
+            finish: str | None = None
+            try:
+                response = await self._client.chat.completions.create(
+                    model=self._model,
+                    messages=cast(Any, messages),
+                    tools=cast(Any, defs) if defs else omit,
+                    max_tokens=self._max_tokens,
+                    stream=True,
+                )
+                async with response as chunks:
+                    async for chunk in chunks:
+                        if not chunk.choices:
+                            continue
+                        choice = chunk.choices[0]
+                        if choice.delta.content:
+                            text.append(choice.delta.content)
+                            yield choice.delta.content
+                        for tc in choice.delta.tool_calls or []:
+                            c = calls.setdefault(tc.index, {"id": "", "name": "", "args": ""})
+                            c["id"] = tc.id or c["id"]
+                            if tc.function:
+                                c["name"] += tc.function.name or ""
+                                c["args"] += tc.function.arguments or ""
+                        finish = choice.finish_reason or finish
+            except BadRequestError as e:
+                # Groq validates tool calls server-side and rejects malformed ones with a 400.
+                # Retry a bounded number of times, but never after this round already spoke.
+                format_errors += 1
+                if text or format_errors > MAX_TOOL_FORMAT_RETRIES or not _tool_failed(e):
+                    raise
+                continue
+            format_errors = 0
+            # "length" can cut a tool call short: only run calls from a finished tool turn.
+            if not tools or not calls or finish != "tool_calls":
+                return
+            rounds += 1
+            if rounds > MAX_TOOL_ROUNDS:
+                raise ToolLoopError(f"{rounds} tool rounds in one turn")
+            ordered = [calls[i] for i in sorted(calls)]
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": "".join(text) or None,
+                    "tool_calls": [
+                        {"id": c["id"], "type": "function",
+                         "function": {"name": c["name"], "arguments": c["args"]}}
+                        for c in ordered
+                    ],
+                }
+            )  # fmt: skip
+            for c in ordered:  # in order: cart calls depend on each other
+                try:
+                    args: object = json.loads(c["args"] or "{}")
+                except json.JSONDecodeError:
+                    content = json.dumps({"error": "invalid_json", "hint": "Resend valid JSON."})
+                else:
+                    content, _ = await tools.run(c["name"], args)
+                messages.append({"role": "tool", "tool_call_id": c["id"], "content": content})
+
+
+def _function(d: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "function",
+        "function": {
+            "name": d["name"],
+            "description": d["description"],
+            "parameters": d["input_schema"],
+        },
+    }
+
+
+def _tool_failed(e: BadRequestError) -> bool:
+    body = e.body if isinstance(e.body, dict) else {}
+    err = body.get("error", body)
+    return isinstance(err, dict) and err.get("code") == "tool_use_failed"
