@@ -28,3 +28,9 @@ Database tests need a Postgres URL, e.g. `BOLO_TEST_DATABASE_URL=postgresql://lo
 Run the shop API locally with `BOLO_DATABASE_URL=... uv run uvicorn bolo.shop.app:app --reload`; it creates its tables and seeds a 100-item sample catalog on start.
 
 CI runs ruff, mypy (strict), pytest and a gitleaks secret scan on every push.
+
+## Deployment
+
+Run the agent workers, LiveKit and Postgres in an India region (for example AWS `ap-south-1` Mumbai) and use providers' India endpoints where offered. Every stage of a turn talks to a provider, so one ocean crossing costs more than the whole 30 ms network budget. Indian phone numbers also require SIP and media to terminate in India (TRAI).
+
+Before answering a call, run `bolo.pipeline.warmup.warm_up(llm, tts)`: it opens the LLM connection and builds the filler cache (which opens the TTS socket) in parallel, so the first turn is as fast as later ones. The provider clients keep idle connections for 120 s, so a turn never pays the TLS handshake again.
