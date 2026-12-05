@@ -40,6 +40,7 @@ async def test_sample_call_end_to_end() -> None:
     assert s.state is CallState.TAKING_ITEMS
     assert [line.product for line in s.start_read_back()] == [TAAZA, ATTA_5]
     assert s.total_paise == 35400
+    s.caller_turn()
     s.accept_read_back()
     s.set_fulfilment(DELIVERY)
     assert await s.confirm(shop.place) == 1042
@@ -75,6 +76,7 @@ async def test_correction_after_read_back_requires_a_new_read_back() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 2)
     s.start_read_back()
+    s.caller_turn()
     s.accept_read_back()
     s.update_item(TAAZA.id, 3)  # caller changes their mind after agreeing
     assert s.state is CallState.TAKING_ITEMS
@@ -88,6 +90,7 @@ async def test_confirm_needs_fulfilment_and_delivery_needs_address() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 1)
     s.start_read_back()
+    s.caller_turn()
     s.accept_read_back()
     with pytest.raises(ToolError) as e:
         await s.confirm(Shop().place)
@@ -120,6 +123,7 @@ async def test_backend_failure_keeps_order_open() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 1)
     s.start_read_back()
+    s.caller_turn()
     s.accept_read_back()
     s.set_fulfilment(DELIVERY)
     with pytest.raises(ConnectionError):
@@ -132,6 +136,7 @@ async def test_nothing_changes_after_confirm_or_handoff() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 1)
     s.start_read_back()
+    s.caller_turn()
     s.accept_read_back()
     s.set_fulfilment(DELIVERY)
     await s.confirm(Shop().place)
@@ -162,6 +167,7 @@ async def test_parallel_calls_during_confirm_are_refused() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 1)
     s.start_read_back()
+    s.caller_turn()
     s.accept_read_back()
     s.set_fulfilment(DELIVERY)
     release = asyncio.Event()
@@ -183,3 +189,16 @@ async def test_parallel_calls_during_confirm_are_refused() -> None:
     release.set()
     assert await first == 1042
     assert len(placed) == 1 and s.cart[TAAZA.id].qty == 1
+
+
+def test_model_cannot_accept_its_own_read_back() -> None:
+    s = OrderSession("+919876543210")
+    s.caller_turn()
+    s.add_item(TAAZA, 2)
+    s.start_read_back()
+    with pytest.raises(ToolError) as e:
+        s.accept_read_back()  # same reply as the read-back: the caller hasn't answered
+    assert code(e) == "await_caller"
+    s.caller_turn()  # "haan, sahi hai"
+    s.accept_read_back()
+    assert s.state is CallState.FULFILMENT
