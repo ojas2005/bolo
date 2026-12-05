@@ -162,10 +162,24 @@ def test_from_key_uses_voice_friendly_limits() -> None:
 
 async def test_rounds_are_separated_by_a_space() -> None:
     first = _sse(
-        _chunk({"content": "Sahi hai?"}),
+        _chunk({"content": "Theek hai."}),
         _chunk({"tool_calls": [_call(0, "a", "search_catalog", "{}")]}),
         _chunk({}, "tool_calls"),
     )
-    p = _provider([first, _text("Delivery ya pickup?")], [])
+    p = _provider([first, _text("Aur kuch?")], [])
     out = [t async for t in p.stream("s", HISTORY, Tools())]
-    assert "".join(out) == "Sahi hai? Delivery ya pickup?"
+    assert "".join(out) == "Theek hai. Aur kuch?"
+
+
+async def test_reply_ends_at_first_question_but_its_tools_still_run() -> None:
+    first = _sse(
+        _chunk({"content": "Aur kuch?Aur kuch chahiye?[waiting]"}),
+        _chunk({"tool_calls": [_call(0, "a", "search_catalog", '{"query": "atta"}')]}),
+        _chunk({}, "tool_calls"),
+    )
+    seen: list[dict[str, Any]] = []
+    tools = Tools()
+    out = [t async for t in _provider([first, _text("x")], seen).stream("s", HISTORY, tools)]
+    assert "".join(out) == "Aur kuch?"
+    assert tools.calls == [("search_catalog", {"query": "atta"})]
+    assert len(seen) == 1

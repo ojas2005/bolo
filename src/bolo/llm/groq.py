@@ -6,7 +6,7 @@ from typing import Any, cast
 
 from groq import AsyncGroq, BadRequestError, omit
 
-from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, ToolLoopError, ToolRunner
+from bolo.llm.base import MAX_TOOL_ROUNDS, ChatTurn, QuestionGate, ToolLoopError, ToolRunner
 
 MAX_TOOL_FORMAT_RETRIES = 2
 
@@ -29,6 +29,7 @@ class GroqProvider:
         messages += [{"role": t["role"], "content": t["content"]} for t in history]
         defs = [_function(d) for d in tools.definitions] if tools else None
         rounds = format_errors = 0
+        gate = QuestionGate()
         while True:
             text: list[str] = []
             calls: dict[int, dict[str, str]] = {}
@@ -46,9 +47,9 @@ class GroqProvider:
                         if not chunk.choices:
                             continue
                         choice = chunk.choices[0]
-                        if choice.delta.content:
-                            text.append(choice.delta.content)
-                            yield choice.delta.content
+                        if choice.delta.content and (spoken := gate.feed(choice.delta.content)):
+                            text.append(spoken)
+                            yield spoken
                         for tc in choice.delta.tool_calls or []:
                             c = calls.setdefault(tc.index, {"id": "", "name": "", "args": ""})
                             c["id"] = tc.id or c["id"]
@@ -70,8 +71,8 @@ class GroqProvider:
             rounds += 1
             if rounds > MAX_TOOL_ROUNDS:
                 raise ToolLoopError(f"{rounds} tool rounds in one turn")
-            if text and not text[-1][-1:].isspace():
-                yield " "  # keep "...sahi hai?" and the next round's words apart for the chunker
+            if text and not text[-1][-1:].isspace() and not gate.asked:
+                yield " "  # keep "...theek hai." and the next round's words apart for the chunker
             ordered = [calls[i] for i in sorted(calls)]
             messages.append(
                 {
@@ -92,6 +93,8 @@ class GroqProvider:
                 else:
                     content, _ = await tools.run(c["name"], args)
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": content})
+            if gate.asked:
+                return  # tools ran; the caller answers the question before the model goes on
 
 
 def _function(d: dict[str, Any]) -> dict[str, Any]:

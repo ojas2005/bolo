@@ -48,3 +48,13 @@ async def test_early_break_under_aclosing_closes_stream() -> None:
         async for _ in tokens:
             break
     assert provider.closed_at is not None
+
+
+def test_question_gate() -> None:
+    from bolo.llm.base import QuestionGate
+
+    g = QuestionGate()
+    assert [g.feed(t) for t in ["Theek ", "hai. Aur ", "kuch? Haan ", "ji."]] == [
+        "Theek ", "hai. Aur ", "kuch?", "",
+    ]  # fmt: skip
+    assert g.asked
