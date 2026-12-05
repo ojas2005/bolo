@@ -12,8 +12,11 @@ the LLM, TTS and playout together.
 import asyncio
 import logging
 import time
+import unicodedata
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import aclosing
+from dataclasses import dataclass, field
+from typing import Any
 
 from bolo.dialogue.speech import speakable
 from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
@@ -30,6 +33,38 @@ PHRASE_QUEUE = 4  # phrases waiting for TTS
 AUDIO_QUEUE = 25  # TTS chunks waiting for playout (~0.5 s of 20 ms chunks)
 TURN_QUEUE = 4  # caller turns waiting while the agent is still replying
 FRAME_MS = 20
+
+
+class _ConfirmedTools:
+    def __init__(self, tools: ToolRunner, confirmed: asyncio.Event) -> None:
+        self.tools, self.confirmed = tools, confirmed
+
+    @property
+    def definitions(self) -> list[dict[str, Any]]:
+        return self.tools.definitions
+
+    async def run(self, name: str, args: object) -> tuple[str, bool]:
+        await self.confirmed.wait()
+        return await self.tools.run(name, args)
+
+
+@dataclass
+class _Preempt:
+    text: str
+    trace: TurnTrace
+    history: list[ChatTurn]
+    tokens: asyncio.Queue[str | None] = field(default_factory=asyncio.Queue)
+    confirmed: asyncio.Event = field(default_factory=asyncio.Event)
+    started: bool = False
+    first_token_at: float | None = None
+    task: asyncio.Task[None] = field(init=False)
+
+
+def _normalized(text: str) -> str:
+    # Keep vowel signs in scripts such as Devanagari; only remove punctuation.
+    return " ".join(
+        "".join(c for c in text.lower() if not unicodedata.category(c).startswith("P")).split()
+    )
 
 
 class Conversation:
@@ -49,6 +84,7 @@ class Conversation:
         sink: TraceSink | None = None,
         fillers: FillerCache | None = None,
         filler_after: float = 0.3,  # Roughly LLM 150 + TTS 100 + playout 20 ms.
+        preempt_after: float | None = 0.1,
     ) -> None:
         self.call_id = call_id
         self.system = system
@@ -59,6 +95,9 @@ class Conversation:
         self.sink = sink
         self.fillers, self.filler_after = fillers, filler_after
         self._previous_filler = False
+        self.preempt_after = preempt_after
+        self._preempt: _Preempt | None = None
+        self._input_closed = False
         self.history: list[ChatTurn] = []
         self._turns: asyncio.Queue[tuple[str, TurnTrace] | None] = asyncio.Queue(TURN_QUEUE)
         self._turn_no = 0
@@ -78,13 +117,18 @@ class Conversation:
 
     async def run(self, audio_in: AsyncIterator[bytes]) -> None:
         """Runs until the caller's audio ends (hang-up), then finishes the reply in progress."""
-        async with asyncio.TaskGroup() as tg:
-            tg.create_task(self._respond())
-            listener = tg.create_task(self._listen())
-            await self._pump(audio_in)
-            await self.stt.close()
-            await listener
-            await self._turns.put(None)
+        try:
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(self._respond())
+                listener = tg.create_task(self._listen())
+                await self._pump(audio_in)
+                self._input_closed = True
+                await self._cancel_preempt()
+                await self.stt.close()
+                await listener
+                await self._turns.put(None)
+        finally:
+            await self._cancel_preempt()
         if self._background:
             await asyncio.gather(*self._background, return_exceptions=True)
 
@@ -95,6 +139,7 @@ class Conversation:
             event = self.vad.push(frame)
             if event == "speech_start":
                 self._speaking, self._heard_speech_end = True, False
+                await self._cancel_preempt()
                 self._speech_frames = 0
                 if self._trace is None:
                     self._turn_no += 1
@@ -103,6 +148,7 @@ class Conversation:
                 self._speaking, self._heard_speech_end = False, True
                 self._speech_end_at = time.monotonic()
                 self._end_turn_if_ready()
+                await self._schedule_preempt()
             if self._speaking:
                 self._speech_frames += 1
                 await self._barge_in_if_needed()
@@ -120,6 +166,7 @@ class Conversation:
         if self._agent_busy() and should_interrupt(self._speech_frames * FRAME_MS, heard):
             assert self._reply is not None
             self._reply.cancel()
+            await self._cancel_preempt()
             await self.audio_out.clear()
             if self._reply_trace:
                 self._reply_trace.interrupted = True
@@ -128,12 +175,70 @@ class Conversation:
         async for t in self.stt.results():
             if not t.final:
                 self._interim = t.text
+                await self._schedule_preempt()
                 continue
             self._interim = ""
             if t.text.strip():
                 self._finals.append(t.text.strip())
                 self._final_at = time.monotonic()
             self._end_turn_if_ready()
+            if self._trace is not None:
+                await self._schedule_preempt()
+
+    async def _cancel_preempt(self) -> None:
+        preempt, self._preempt = self._preempt, None
+        if preempt:
+            await self._stop_preempt(preempt)
+
+    async def _stop_preempt(self, preempt: _Preempt) -> None:
+        preempt.task.cancel()
+        await asyncio.gather(preempt.task, return_exceptions=True)
+
+    async def _schedule_preempt(self) -> None:
+        text = " ".join([*self._finals, self._interim]).strip()
+        if self._preempt and self._preempt.text == text:
+            return  # repeated interim results do not restart the stability timer
+        await self._cancel_preempt()
+        if (
+            self.preempt_after is None
+            or self._input_closed
+            or self._speaking
+            or not self._heard_speech_end
+            or not text
+            or self._trace is None
+            or self._agent_busy()
+            or not self._turns.empty()
+        ):
+            return
+        preempt = _Preempt(text, self._trace, list(self.history))
+        preempt.task = asyncio.create_task(self._preemptive(preempt))
+        self._preempt = preempt
+
+    async def _preemptive(self, preempt: _Preempt) -> None:
+        assert self.preempt_after is not None
+        await asyncio.sleep(self.preempt_after)
+        preempt.started = True
+        tools = _ConfirmedTools(self.tools, preempt.confirmed) if self.tools else None
+        history = [*preempt.history, ChatTurn(role="user", content=preempt.text)]
+        try:
+            async with aclosing(self.llm.stream(self.system, history, tools)) as tokens:
+                async for token in tokens:
+                    if preempt.first_token_at is None:
+                        preempt.first_token_at = time.monotonic()
+                    preempt.tokens.put_nowait(token)
+        except Exception:
+            log.exception("call %s turn %s: LLM failed", self.call_id, preempt.trace.turn_no)
+            preempt.tokens.put_nowait(f" {FALLBACK}")
+        finally:
+            preempt.tokens.put_nowait(None)
+
+    async def _preempt_tokens(self, preempt: _Preempt) -> AsyncGenerator[str]:
+        while (token := await preempt.tokens.get()) is not None:
+            if preempt.first_token_at is not None:
+                # Commit the actual arrival time only for an accepted run. Discarded tokens
+                # must not make a fresh reply's trace look faster than it was.
+                preempt.trace.mark("llm_first_token", at=preempt.first_token_at)
+            yield token
 
     def _end_turn_if_ready(self) -> None:
         # shortcut: VAD silence plus a settled final transcript ends the turn. BL-14 adds the
@@ -162,10 +267,26 @@ class Conversation:
             self.history.append({"role": "assistant", "content": heard or self.greeting})
         while (turn := await self._turns.get()) is not None:
             text, trace = turn
-            if self.on_caller_turn:
-                self.on_caller_turn()
-            self.history.append({"role": "user", "content": text})
-            heard = await self._speak(self._think(trace), trace, allow_filler=True)
+            preempt, self._preempt = self._preempt, None
+            try:
+                if preempt and not (
+                    preempt.started
+                    and preempt.trace is trace
+                    and _normalized(preempt.text) == _normalized(text)
+                    and preempt.history == self.history
+                ):
+                    await self._stop_preempt(preempt)
+                    preempt = None
+                if self.on_caller_turn:
+                    self.on_caller_turn()
+                self.history.append({"role": "user", "content": text})
+                if preempt:
+                    preempt.confirmed.set()
+                tokens = self._preempt_tokens(preempt) if preempt else self._think(trace)
+                heard = await self._speak(tokens, trace, allow_filler=True)
+            finally:
+                if preempt:
+                    await self._stop_preempt(preempt)
             # Models reject empty assistant turns; "..." keeps the history well-formed.
             self.history.append({"role": "assistant", "content": heard or "..."})
             if self.sink:
