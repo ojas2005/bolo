@@ -63,3 +63,21 @@ async def test_order_validation(shop: httpx.AsyncClient) -> None:
         assert (await shop.post("/orders", json=body)).status_code == 422, body
     assert (await shop.get("/orders")).json() == []
     assert (await shop.get("/orders/1001")).status_code == 404
+
+
+async def test_requires_bearer_token(shop: httpx.AsyncClient) -> None:
+    assert (await shop.get("/orders", headers={"Authorization": "Bearer wrong"})).status_code == 401
+    del shop.headers["Authorization"]
+    assert (await shop.get("/customers/9876543210")).status_code in (401, 403)
+
+
+async def test_list_orders_newest_first_with_items(shop: httpx.AsyncClient) -> None:
+    taaza = await _id(shop, "Amul Taaza Milk", "500 ml")
+    body = {"phone": "9876543210", "fulfilment": "pickup", "payment": "upi"}
+    ids = []
+    for qty in (1, 2, 3):
+        r = await shop.post("/orders", json={**body, "items": [{"product_id": taaza, "qty": qty}]})
+        ids.append(r.json()["id"])
+    listed = (await shop.get("/orders")).json()
+    assert [o["id"] for o in listed] == ids[::-1]
+    assert [o["items"][0]["qty"] for o in listed] == [3, 2, 1]

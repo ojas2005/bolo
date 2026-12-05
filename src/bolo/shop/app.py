@@ -1,10 +1,12 @@
 import re
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -77,10 +79,24 @@ class Order(BaseModel):
     items: list[OrderItem]
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
+def create_app(database_url: str | None = None, api_token: str | None = None) -> FastAPI:
+    settings = Settings()
+    token = api_token or (
+        settings.shop_api_token.get_secret_value() if settings.shop_api_token else None
+    )
+    bearer = HTTPBearer()
+
+    def require_token(
+        creds: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
+    ) -> None:
+        if token is None or not secrets.compare_digest(creds.credentials, token):
+            raise HTTPException(401, "invalid token")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        url = database_url or Settings().database_url
+        if not token:
+            raise RuntimeError("BOLO_SHOP_API_TOKEN must be set: the shop API holds personal data")
+        url = database_url or settings.database_url
         async with AsyncConnectionPool(
             url, connection_class=AsyncConnection[DictRow], kwargs={"row_factory": dict_row}
         ) as pool:
@@ -89,7 +105,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             app.state.pool = pool
             yield
 
-    app = FastAPI(title="Bolo shop", lifespan=lifespan)
+    app = FastAPI(title="Bolo shop", lifespan=lifespan, dependencies=[Depends(require_token)])
 
     async def conn(request: Request) -> AsyncIterator[AsyncConnection[dict[str, Any]]]:
         async with request.app.state.pool.connection() as c:
@@ -179,27 +195,38 @@ def create_app(database_url: str | None = None) -> FastAPI:
             " order by id desc limit 100",
             {"s": status},
         )
-        return [await _get_order(db, r["id"]) for r in await cur.fetchall()]
+        return await _get_orders(db, [r["id"] for r in await cur.fetchall()])
 
     return app
 
 
 async def _get_order(db: AsyncConnection[dict[str, Any]], order_id: int) -> Order:
+    if not (orders := await _get_orders(db, [order_id])):
+        raise HTTPException(404, "order not found")
+    return orders[0]
+
+
+async def _get_orders(db: AsyncConnection[dict[str, Any]], ids: list[int]) -> list[Order]:
+    """Orders with their items in two queries, returned in the order of `ids`."""
     cur = await db.execute(
         "select o.*, c.phone from orders o join customers c on c.id = o.customer_id"
-        " where o.id = %s",
-        (order_id,),
+        " where o.id = any(%s)",
+        (ids,),
     )
-    if not (row := await cur.fetchone()):
-        raise HTTPException(404, "order not found")
+    rows = {r["id"]: r for r in await cur.fetchall()}
     cur = await db.execute(
-        "select i.product_id, p.name, p.size, i.qty, i.price_paise"
+        "select i.order_id, i.product_id, p.name, p.size, i.qty, i.price_paise"
         " from order_items i join products p on p.id = i.product_id"
-        " where i.order_id = %s order by p.name",
-        (order_id,),
+        " where i.order_id = any(%s) order by p.name",
+        (ids,),
     )
-    items = [OrderItem(**r) for r in await cur.fetchall()]
-    return Order(**{k: row[k] for k in Order.model_fields if k != "items"}, items=items)
+    items: dict[int, list[OrderItem]] = {}
+    for r in await cur.fetchall():
+        items.setdefault(r.pop("order_id"), []).append(OrderItem(**r))
+    fields = [k for k in Order.model_fields if k != "items"]
+    return [
+        Order(**{k: rows[i][k] for k in fields}, items=items.get(i, [])) for i in ids if i in rows
+    ]
 
 
 app = create_app()

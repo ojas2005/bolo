@@ -8,6 +8,7 @@ import pytest
 from bolo.shop.app import create_app
 
 DB_URL = os.environ.get("BOLO_TEST_DATABASE_URL")
+TOKEN = "test-token"
 
 
 @pytest.fixture
@@ -17,8 +18,11 @@ async def shop() -> AsyncIterator[httpx.AsyncClient]:
         pytest.skip("set BOLO_TEST_DATABASE_URL to run database tests")
     async with await psycopg.AsyncConnection.connect(DB_URL, autocommit=True) as c:
         await c.execute("drop table if exists order_items, orders, customers, products cascade")
-    app = create_app(DB_URL)
+    app = create_app(DB_URL, api_token=TOKEN)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://shop") as client:
+        headers = {"Authorization": f"Bearer {TOKEN}"}
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://shop", headers=headers
+        ) as client:
             yield client
