@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import AsyncGenerator, Sequence
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import httpx
 from groq import APIError, AsyncGroq, DefaultAsyncHttpxClient, omit
@@ -20,19 +20,33 @@ MAX_TOOL_FORMAT_RETRIES = 2
 
 
 class GroqProvider:
-    def __init__(self, client: AsyncGroq, model: str, max_tokens: int = 1024) -> None:
+    def __init__(
+        self,
+        client: AsyncGroq,
+        model: str,
+        max_tokens: int = 1024,
+        reasoning_effort: Literal["low", "medium", "high"] | None = None,
+    ) -> None:
         self._client = client
         self._model = model
         self._max_tokens = max_tokens
+        # gpt-oss reasons before it speaks; less effort can mean a sooner first token.
+        self._reasoning_effort = reasoning_effort
 
     @classmethod
-    def from_key(cls, api_key: str, model: str) -> "GroqProvider":
+    def from_key(
+        cls,
+        api_key: str,
+        model: str,
+        reasoning_effort: Literal["low", "medium", "high"] | None = None,
+    ) -> "GroqProvider":
         # The SDK default (60 s timeout, 2 retries) means minutes of silence on a stuck call.
         limits = httpx.Limits(
             max_connections=100, max_keepalive_connections=20, keepalive_expiry=KEEPALIVE_S
         )
         http = DefaultAsyncHttpxClient(limits=limits)
-        return cls(AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1, http_client=http), model)
+        client = AsyncGroq(api_key=api_key, timeout=10.0, max_retries=1, http_client=http)
+        return cls(client, model, reasoning_effort=reasoning_effort)
 
     async def aclose(self) -> None:
         await self._client.close()
@@ -58,6 +72,7 @@ class GroqProvider:
                     messages=cast(Any, messages),
                     tools=cast(Any, defs) if defs else omit,
                     max_tokens=self._max_tokens,
+                    reasoning_effort=self._reasoning_effort or omit,
                     stream=True,
                 )
                 async with response as chunks:

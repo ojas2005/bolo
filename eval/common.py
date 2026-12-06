@@ -118,7 +118,9 @@ async def eval_backend(groq_retries: int = 12) -> AsyncIterator[tuple[LlmProvide
         client = AsyncGroq(
             api_key=settings.groq_api_key.get_secret_value(), max_retries=groq_retries, timeout=60
         )
-        llm = GroqProvider(client, settings.groq_model)
+        llm = GroqProvider(
+            client, settings.groq_model, reasoning_effort=settings.groq_reasoning_effort
+        )
         print(f"LLM: Groq {settings.groq_model}")
     else:
         key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
