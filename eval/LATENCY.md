@@ -52,3 +52,28 @@ may cost order accuracy, so the default stays unset until the task-success eval
 
 Earlier baselines for comparison: BL-03 with Whisper and macOS `say`, 2.3–2.5 s; BL-12
 with Sarvam TTS, 1.73 s on a live call; BL-09 with Sarvam STT, 1.4–1.6 s on a live call.
+
+## Catalog hints (fewer LLM rounds)
+
+A probe of single Groq rounds showed each is fast (gpt-oss-20b 250–580 ms, 120b
+520–640 ms; low reasoning effort no faster per round, `qwen/qwen3.8-27b` produced
+invalid tool calls). The cost is the number of rounds: an ordering turn runs
+`search_catalog`, then `add_item`, then speaks.
+
+With `BOLO_CATALOG_HINTS=true` the shop search runs on the caller's words while items are
+being taken, and the matches (with the quantity heard, as `search_catalog` reports it)
+go beside the state note, so the model can `add_item` directly. A/B on 8 real clips,
+both through the demo's `OrderLlm`:
+
+| | Hints off | Hints on |
+|---|---:|---:|
+| voice_to_voice p50 | 2182 ms | **1609 ms** |
+| voice_to_voice p90 | 3206 ms | **2025 ms** |
+| llm_first_token p50 | 1599 ms | 1159 ms |
+| turns with no reply | 1/8 | 0/8 |
+
+One accuracy warning: on "Amul butter sau gram ka ek packet" the hinted run added the
+500 g pack, although the search ranked 100 g first; the unhinted run chose 100 g. The
+hint now carries the heard quantity ("heard 100 g"). Hints stay **off** until
+`eval/task_success.py` shows order accuracy holds; then they are the largest single
+win found so far (about −0.6 s p50).

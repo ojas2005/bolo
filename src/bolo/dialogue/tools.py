@@ -315,17 +315,22 @@ class OrderTools:
         if self.session.state not in (CallState.GREETING, CallState.TAKING_ITEMS):
             return ""
         try:
-            hits = (await self.shop.search(text[:200]))["results"] if text.strip() else []
+            found = await self.shop.search(text[:200]) if text.strip() else {"results": []}
+            hits, quantity = found["results"], found.get("quantity")
         except (httpx.HTTPError, KeyError):
+            return ""
+        if not hits:
             return ""
         items = "; ".join(
             f"{h['id']} {h['name']} {h['size']} {_rupees(h['price_paise'])} rupaye" for h in hits
         )
-        return (
-            f"[catalog matches: {items}. add_item with an id that fits, else search]"
-            if hits
-            else ""
-        )
+        # Same facts the search_catalog result gives, including the quantity it heard:
+        # seen live, "sau gram" with no quantity shown let the model add the 500 g pack.
+        heard = ""
+        if quantity:
+            unit = f" {quantity['unit']}" if quantity["unit"] else ""
+            heard = f" (heard {quantity['amount']:g}{unit})"
+        return f"[catalog matches{heard}: {items}. add_item with an id that fits, else search]"
 
     def state_note(self) -> str:
         """One line put before each caller message so the model keeps the cart between turns

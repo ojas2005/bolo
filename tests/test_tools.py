@@ -208,6 +208,13 @@ async def test_catalog_hint_lists_matches_only_while_taking_items() -> None:
         "add_item with an id that fits, else search]"
     )
     assert await t.catalog_hint("   ") == ""
+
+    class Heard(FakeShop):
+        async def search(self, query: str) -> dict[str, Any]:
+            return {**await super().search(query), "quantity": {"amount": 100.0, "unit": "g"}}
+
+    heard = await OrderTools(OrderSession("+919876543210"), Heard()).catalog_hint("sau gram")
+    assert heard.startswith("[catalog matches (heard 100 g): 1 Amul Taaza Milk")
     await t.run("add_item", {"product_id": 1, "qty": 2})
     await t.run("start_read_back", {})
     assert await t.catalog_hint("haan sahi hai") == "", "no catalog noise during read-back"
