@@ -1,6 +1,7 @@
 """The ordering tools the LLM calls, backed by the order state machine and the shop API."""
 
 import json
+import re
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -133,7 +134,9 @@ class RemoveItem(_In):
 class SetFulfilment(_In):
     mode: Literal["delivery", "pickup"]
     payment: Literal["cash", "upi"] = Field(description="Paid on delivery or pickup")
-    address: str | None = Field(default=None, max_length=500)
+    address: str | None = Field(
+        default=None, max_length=500, description="Only the address, e.g. 'House 12 Sector 14'"
+    )
 
 
 class TakeMessage(_In):
@@ -265,6 +268,7 @@ class OrderTools:
         return {"state": self.session.state}
 
     async def _set_fulfilment(self, a: SetFulfilment) -> dict[str, Any]:
+        a.address = _clean_address(a.address)
         self.session.set_fulfilment(Fulfilment(a.mode, a.payment, a.address))
         return {"fulfilment": a.model_dump()}
 
@@ -316,6 +320,18 @@ class OrderTools:
 
 
 _DOWN = "The shop system is not responding. Apologise and offer to take a message."
+
+
+# BL-28 TS-11: "Delivery House 12 Sector 14 par" was saved with "Delivery" in the address.
+_ADDRESS_LEAD = re.compile(r"^(?:\s*(?:delivery|deliver|address|pata)\b[\s,:.-]*)+", re.I)
+_ADDRESS_TAIL = re.compile(r"[\s,]+(?:par|pe)\s*[.!]*\s*$", re.I)
+
+
+def _clean_address(address: str | None) -> str | None:
+    """Drop the caller's framing words: the shopkeeper reads only the address."""
+    if address is None:
+        return None
+    return _ADDRESS_TAIL.sub("", _ADDRESS_LEAD.sub("", address)).strip()
 
 
 def _is_json(r: httpx.Response) -> bool:
