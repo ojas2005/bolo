@@ -1,4 +1,4 @@
-"""BL-06/20: evaluate manifest clips using Groq Whisper only, paced like live audio."""
+"""BL-06/20: evaluate manifest clips on Groq Whisper or Sarvam realtime, paced like live audio."""
 
 import argparse
 import asyncio
@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import unicodedata
+from contextlib import AsyncExitStack
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -14,7 +15,8 @@ from groq import AsyncGroq
 
 from bolo.config import Settings
 from bolo.pipeline.groq_stt import GroqWhisperStt
-from bolo.pipeline.stages import VadEvent
+from bolo.pipeline.sarvam_stt import DEFAULT_MODE, MODES, SarvamStt
+from bolo.pipeline.stages import SttStream, VadEvent
 from bolo.pipeline.vad import SileroVad
 from bolo.shop.search import NUMBERS, UNITS
 
@@ -91,10 +93,10 @@ def product_accuracy(transcript: str, expected: list[Item]) -> float | None:
 
 
 class TimedVad(SileroVad):
-    """Track the last acoustic endpoint, excluding the 400 ms VAD hangover."""
+    """Track the acoustic endpoint, excluding the provider segmenter's VAD hangover."""
 
-    def __init__(self) -> None:
-        super().__init__(min_silence_ms=400)
+    def __init__(self, min_silence_ms: float = 400) -> None:
+        super().__init__(min_silence_ms=min_silence_ms)
         self.samples = 0
         self.last_end: float | None = None
 
@@ -106,11 +108,26 @@ class TimedVad(SileroVad):
         return event
 
 
-async def transcribe(client: AsyncGroq, path: Path, clip: Clip) -> tuple[str, float, str]:
+async def transcribe(
+    client: AsyncGroq | None,
+    path: Path,
+    clip: Clip,
+    *,
+    settings: Settings | None = None,
+    mode: str = DEFAULT_MODE,
+) -> tuple[str, float, str]:
     audio = read_audio(path)
     pcm = (audio * 32768).astype("<i2").tobytes()
-    vad = TimedVad()
-    stt = GroqWhisperStt(client, vad)
+    # Each provider segments with its own VAD: Whisper waits 400 ms of silence, Sarvam's
+    # manual endpointing uses the pipeline's 100 ms. TimedVad is that segmenter.
+    stt: SttStream
+    if settings is not None:
+        vad = TimedVad(min_silence_ms=100)
+        stt = SarvamStt(settings, vad, mode=mode)
+    else:
+        assert client is not None
+        vad = TimedVad()
+        stt = GroqWhisperStt(client, vad)
     loop = asyncio.get_running_loop()
     finals: list[tuple[str, float]] = []
 
@@ -147,6 +164,7 @@ async def transcribe(client: AsyncGroq, path: Path, clip: Clip) -> tuple[str, fl
     finally:
         collector.cancel()
         await asyncio.gather(collector, return_exceptions=True)
+        await stt.close()
 
 
 @dataclass
@@ -231,10 +249,13 @@ async def main(args: argparse.Namespace) -> int:
             raise ValueError("manifest audio path escapes set folder")
         read_audio(path)
     settings = Settings()
-    if settings.groq_api_key is None:
+    if args.provider == "groq" and settings.groq_api_key is None:
         raise ValueError("Set BOLO_GROQ_API_KEY for Groq Whisper transcription")
+    if args.provider == "sarvam" and settings.sarvam_api_key is None:
+        raise ValueError("Set BOLO_SARVAM_API_KEY for Sarvam transcription")
     results: list[Result] = []
-    output = Path(__file__).parent / "results" / f"stt_{args.set.replace('/', '_')}.json"
+    suffix = f"_sarvam_{args.mode}" if args.provider == "sarvam" else ""
+    output = Path(__file__).parent / "results" / f"stt_{args.set.replace('/', '_')}{suffix}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
 
     def save() -> None:
@@ -243,7 +264,9 @@ async def main(args: argparse.Namespace) -> int:
             json.dumps(
                 {
                     "set": args.set,
-                    "model": "whisper-large-v3-turbo",
+                    "provider": args.provider,
+                    "model": "saaras:v4" if args.provider == "sarvam" else "whisper-large-v3-turbo",
+                    "mode": args.mode if args.provider == "sarvam" else None,
                     "complete": len(results) == len(clips),
                     "planned_clips": len(clips),
                     "notes": "Romanised reference; Devanagari output counts as errors. "
@@ -261,16 +284,26 @@ async def main(args: argparse.Namespace) -> int:
         )
         temporary.replace(output)
 
-    print("Groq Whisper only. Devanagari output counts as an error against Romanised references.")
-    async with AsyncGroq(
-        api_key=settings.groq_api_key.get_secret_value(), timeout=30, max_retries=0
-    ) as client:
+    print(f"{args.provider}: Devanagari counts as an error against Romanised references.")
+    async with AsyncExitStack() as stack:
+        client = None
+        if args.provider == "groq":
+            assert settings.groq_api_key is not None
+            client = await stack.enter_async_context(
+                AsyncGroq(
+                    api_key=settings.groq_api_key.get_secret_value(), timeout=30, max_retries=0
+                )
+            )
         for clip in clips:
             line = lines[clip["utterance_id"]]
             transcript, latency, endpoint_source, error = "", None, None, None
             try:
                 transcript, latency, endpoint_source = await transcribe(
-                    client, folder / clip["path"], clip
+                    client,
+                    folder / clip["path"],
+                    clip,
+                    settings=settings if args.provider == "sarvam" else None,
+                    mode=args.mode,
                 )
             except Exception as exc:
                 # Never persist provider exception bodies, headers or credentials.
@@ -309,6 +342,8 @@ async def main(args: argparse.Namespace) -> int:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider", choices=("groq", "sarvam"), default="groq")
+    parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
     parser.add_argument("--set", default="synthetic")
     parser.add_argument("--limit", type=int)
     try:

@@ -81,8 +81,12 @@ Bulbul v4 Flash socket open across phrases and turns and streams 16 kHz PCM thro
 the existing 0.5 s audio queue. Use `--speaker shubh_enhi_banking` (default),
 `--speaker simran_hi_assistant`, or `--speaker ritu_hi_customer` to compare voices.
 To use the local macOS voice explicitly, pass `--tts say --voice Rishi` (or `Lekha`).
-Whisper waits for a whole utterance and 400 ms of silence before an HTTP
-transcription request: it has no interim results and adds non-streaming latency.
+STT also defaults to Sarvam (Saaras v4 realtime) when its key is set: interim text
+streams while the caller speaks, and the final follows about 0.4 s after they stop.
+`--stt-mode` picks the final transcript's script: `translit` (romanised, as the
+test set is written), `codemix` or `transcribe` (Devanagari). A dropped socket is
+reopened and the current utterance replayed. `--stt groq` uses Groq Whisper instead,
+which waits for a whole utterance and 400 ms of silence, with no interim results.
 The existing Conversation still handles consent, fillers, barge-in, preemption,
 and turn detection. Both audio providers remain replaceable through the existing
 STT/TTS interfaces.
