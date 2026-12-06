@@ -48,7 +48,7 @@ def test_wer(reference: str, transcript: str, expected: float) -> None:
 
 
 def test_normalization_and_product_accuracy() -> None:
-    assert words("Parle-G, haan।") == ["parle", "g", "haan"]
+    assert words("Parle-G, haan।") == ["parle", "g", "han"]  # repeated letters fold
     assert word_errors("a b c", "a c d") == (2, 3)
     items = [
         {"name": "Amul Taaza Milk", "size": "500 ml", "qty": 2},

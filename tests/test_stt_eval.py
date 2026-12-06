@@ -146,3 +146,13 @@ def test_summary_weights_accuracy_and_excludes_failed_latencies() -> None:
         "latency_ms": {"p50": 400, "p90": 400},
         "latency_samples": 1,
     }
+
+
+def test_wer_ignores_spelling_choices_but_not_recognition_errors() -> None:
+    # Seen on the synthetic set: a correct transcript scored 33% WER on spelling alone.
+    ref = "do packet Amul Taaza paanch sau ml wale dena"
+    assert stt_eval.wer(ref, "do packet Amul Taza 500 ml wale dena.") == 0
+    assert stt_eval.wer("ek kilo Aashirvaad atta", "1 kg Ashirvad atta") == 0
+    assert stt_eval.wer("dhai sau gram", "250g") == 0
+    assert stt_eval.wer(ref, "do packet Amul Gold 500 ml wale dena") == 1 / 8  # wrong brand
+    assert stt_eval.wer("chhe wale", "छह wale") == 1 / 2  # Hindi script stays an error

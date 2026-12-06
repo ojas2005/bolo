@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 import sys
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -15,6 +16,7 @@ from bolo.config import Settings
 from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.stages import VadEvent
 from bolo.pipeline.vad import SileroVad
+from bolo.shop.search import NUMBERS, UNITS
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -34,10 +36,25 @@ CATALOG = Path(__file__).resolve().parents[1] / "src" / "bolo" / "shop" / "catal
 
 
 def words(text: str) -> list[str]:
-    # Preserve Devanagari: Hindi-script output is deliberately an error against Roman text.
-    return "".join(
-        " " if unicodedata.category(char).startswith("P") else char for char in text.lower()
-    ).split()
+    """Tokens for WER, folded so spelling choices are not counted as recognition errors.
+
+    Romanised Hinglish has no fixed spelling: "paanch sau ml" and "500 ml" are the same
+    words, as are "Taaza" and "Taza" or "kilo" and "kg". Number words become digits, units
+    one spelling, and repeated Roman letters collapse; both sides are folded the same way.
+    Devanagari is kept, so Hindi-script output stays an error against Roman references.
+    """
+    text = re.sub(r"(\d)([a-z])", r"\1 \2", text.lower())  # "500ml" -> "500 ml"
+    out: list[str] = []
+    for tok in "".join(" " if unicodedata.category(c).startswith("P") else c for c in text).split():
+        if tok == "sau" and out and out[-1].replace(".", "").isdigit():
+            out[-1] = f"{float(out[-1]) * 100:g}"  # "paanch sau" -> 500
+        elif tok in NUMBERS:
+            out.append(f"{NUMBERS[tok]:g}")
+        elif tok in UNITS:
+            out.append(UNITS[tok])
+        else:
+            out.append(re.sub(r"([a-z])\1+", r"\1", tok))
+    return out
 
 
 def word_errors(reference: str, transcript: str) -> tuple[int, int]:
