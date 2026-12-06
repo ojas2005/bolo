@@ -211,3 +211,14 @@ async def test_mid_stream_error_after_speaking_or_unrelated_is_raised() -> None:
     with pytest.raises(APIError):
         async for _ in _provider([_stream_error("Internal error")], []).stream("s", HISTORY):
             pass
+
+
+async def test_a_failed_tool_call_after_a_spoken_question_ends_the_turn_on_it() -> None:
+    # Seen live (BL-03 demo, gpt-oss-20b): "set_fulfilment<|channel|>commentary" after asking.
+    asked_then_failed = _sse(_chunk({"content": "Delivery ya pickup?"}))[
+        : -len(b"data: [DONE]\n\n")
+    ] + _stream_error("Tool call validation failed", failed_generation="x")
+    seen: list[dict[str, Any]] = []
+    p = _provider([asked_then_failed, _text("never")], seen)
+    out = [t async for t in p.stream("s", HISTORY, Tools())]
+    assert "".join(out) == "Delivery ya pickup?" and len(seen) == 1

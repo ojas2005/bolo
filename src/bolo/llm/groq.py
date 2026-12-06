@@ -80,6 +80,8 @@ class GroqProvider:
                 # event, "Parsing failed"). Retry a bounded number of times, but never after this
                 # round already spoke; any other error (rate limits included) is raised.
                 format_errors += 1
+                if text and gate.asked and _tool_failed(e):
+                    return  # the spoken question stands; the call can run on the caller's answer
                 if text or format_errors > MAX_TOOL_FORMAT_RETRIES or not _tool_failed(e):
                     raise
                 continue
