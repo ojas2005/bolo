@@ -15,7 +15,7 @@ from groq import AsyncGroq
 
 from bolo.config import Settings
 from bolo.pipeline.groq_stt import GroqWhisperStt
-from bolo.pipeline.sarvam_stt import DEFAULT_MODE, MODES, SarvamStt
+from bolo.pipeline.sarvam_stt import DEFAULT_MODE, MODES, SarvamStt, catalog_keyterms
 from bolo.pipeline.stages import SttStream, VadEvent
 from bolo.pipeline.vad import SileroVad
 from bolo.shop.search import NUMBERS, UNITS
@@ -115,6 +115,7 @@ async def transcribe(
     *,
     settings: Settings | None = None,
     mode: str = DEFAULT_MODE,
+    keyterms: list[str] | None = None,
 ) -> tuple[str, float, str]:
     audio = read_audio(path)
     pcm = (audio * 32768).astype("<i2").tobytes()
@@ -123,7 +124,7 @@ async def transcribe(
     stt: SttStream
     if settings is not None:
         vad = TimedVad(min_silence_ms=100)
-        stt = SarvamStt(settings, vad, mode=mode)
+        stt = SarvamStt(settings, vad, mode=mode, keyterms=keyterms or [])
     else:
         assert client is not None
         vad = TimedVad()
@@ -255,6 +256,11 @@ async def main(args: argparse.Namespace) -> int:
         raise ValueError("Set BOLO_SARVAM_API_KEY for Sarvam transcription")
     results: list[Result] = []
     suffix = f"_sarvam_{args.mode}" if args.provider == "sarvam" else ""
+    suffix += "_keyterms" if args.keyterms else ""
+    if args.keyterms and args.provider != "sarvam":
+        raise ValueError("--keyterms needs --provider sarvam")
+    # The shop is seeded from this file, so these are the terms a live call would send.
+    keyterms = catalog_keyterms(json.loads(CATALOG.read_text())) if args.keyterms else None
     output = Path(__file__).parent / "results" / f"stt_{args.set.replace('/', '_')}{suffix}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -304,6 +310,7 @@ async def main(args: argparse.Namespace) -> int:
                     clip,
                     settings=settings if args.provider == "sarvam" else None,
                     mode=args.mode,
+                    keyterms=keyterms,
                 )
             except Exception as exc:
                 # Never persist provider exception bodies, headers or credentials.
@@ -344,6 +351,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=("groq", "sarvam"), default="groq")
     parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
+    parser.add_argument("--keyterms", action="store_true", help="Sarvam: catalog brand keyterms")
     parser.add_argument("--set", default="synthetic")
     parser.add_argument("--limit", type=int)
     try:

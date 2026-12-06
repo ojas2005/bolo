@@ -27,6 +27,7 @@ class FakeSarvam:
 
     def __init__(self) -> None:
         self.connections: list[list[dict[str, object]]] = []
+        self.queries: list[dict[str, str]] = []
         self.drop_after_audio: dict[int, int] = {}  # connection -> close after N audio frames
         self.close_after_final: set[int] = set()
         self.reject_all = False
@@ -35,6 +36,7 @@ class FakeSarvam:
     async def handle(self, request: web.Request) -> web.WebSocketResponse:
         assert request.headers["Api-Subscription-Key"] == "k"
         assert request.query["endpointing"] == "manual"
+        self.queries.append(dict(request.query))
         ws = web.WebSocketResponse()
         await ws.prepare(request)
         number, seen = len(self.connections), []
@@ -194,3 +196,39 @@ async def test_close_does_not_wait_forever_for_a_final(server) -> None:  # type:
     started = time.monotonic()
     await s.close()
     assert time.monotonic() - started < 1
+
+
+def test_catalog_keyterms_rank_brands_and_respect_sarvam_limits() -> None:
+    from bolo.pipeline.sarvam_stt import MAX_KEYTERMS, catalog_keyterms
+
+    products = [
+        {"name": "Amul Taaza Milk", "brand": "Amul"},
+        {"name": "Amul Butter", "brand": "Amul"},
+        {"name": "Parle-G Biscuits", "brand": "Parle"},  # callers say "Parle-G"
+        {"name": "Tide Detergent", "brand": "Tide"},
+        {"name": "Surf Excel Easy Wash", "brand": "Surf Excel"},
+        {"name": "Eggs", "brand": None},  # unbranded: nothing to bias
+    ]
+    assert catalog_keyterms(products) == ["Amul", "Surf Excel", "Parle-G", "Tide"]
+    many = [{"name": f"Brand{i:02d} Item", "brand": f"Brand{i:02d}"} for i in range(60)]
+    many.append({"name": "X Item", "brand": "X" * 65})  # over 64 chars: never sent
+    terms = catalog_keyterms(many)
+    assert len(terms) == MAX_KEYTERMS and all(len(t) <= 64 for t in terms)
+
+
+async def test_keyterms_are_sent_as_a_json_array(server) -> None:  # type: ignore[no-untyped-def]
+    import json
+
+    fake, url = server
+    s = stt(url, ScriptedVad([]), keyterms=["Parle-G", "Amul"])
+    await s.send(frame(1))
+    await asyncio.sleep(0.2)
+    await s.close()
+    assert json.loads(fake.queries[0]["keyterms"]) == ["Parle-G", "Amul"]
+
+
+def test_out_of_range_keyterms_are_refused_before_connecting() -> None:
+    settings = Settings(sarvam_api_key=SecretStr("k"))
+    for bad in (["x"] * 51, ["y" * 65], [" "]):
+        with pytest.raises(ValueError, match="keyterms"):
+            SarvamStt(settings, keyterms=bad)

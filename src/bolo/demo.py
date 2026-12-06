@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import aclosing, asynccontextmanager
 from datetime import UTC, datetime
 
+import httpx
 from groq import AsyncGroq
 from livekit import rtc
 
@@ -25,7 +26,7 @@ from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.livekit_io import LiveKitAudioOut, caller_frames
 from bolo.pipeline.mac_tts import MacSayTts
 from bolo.pipeline.orchestrator import Conversation
-from bolo.pipeline.sarvam_stt import MODES, SarvamStt
+from bolo.pipeline.sarvam_stt import MODES, SarvamStt, catalog_keyterms
 from bolo.pipeline.sarvam_tts import DEFAULT_SPEAKER, SarvamTts
 from bolo.pipeline.stages import Tts
 from bolo.pipeline.vad import SileroVad
@@ -83,6 +84,13 @@ async def _call(
     tools = OrderTools(session, shop)
     conversation: Conversation | None = None
     log.info("call %s joined: %s", call_id, identity)
+    sarvam = (stt_provider or ("sarvam" if settings.sarvam_api_key else "groq")) == "sarvam"
+    keyterms: list[str] = []
+    if sarvam:
+        try:
+            keyterms = catalog_keyterms(await shop.products())
+        except httpx.HTTPError:
+            log.warning("call %s: catalog unavailable, STT runs without keyterms", call_id)
     try:
         async with (
             AsyncGroq(
@@ -96,9 +104,8 @@ async def _call(
                 llm=_OrderLlm(llm, tools),
                 vad=SileroVad(),
                 stt=(
-                    SarvamStt(settings, mode=stt_mode)
-                    if (stt_provider or ("sarvam" if settings.sarvam_api_key else "groq"))
-                    == "sarvam"
+                    SarvamStt(settings, mode=stt_mode, keyterms=keyterms)
+                    if sarvam
                     else GroqWhisperStt(client)
                 ),
                 tts=tts,

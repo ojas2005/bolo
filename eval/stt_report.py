@@ -19,7 +19,8 @@ from eval.testset.common import read_manifest, utterances  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
 RUNS = [("Groq Whisper", ""), *((f"Sarvam {m}", f"_sarvam_{m}") for m in
-        ("transcribe", "codemix", "translit"))]  # fmt: skip
+        ("transcribe", "codemix", "translit")),
+        ("Sarvam translit + keyterms", "_sarvam_translit_keyterms")]  # fmt: skip
 
 
 def score(clips: list[dict[str, object]], condition: str) -> dict[str, float | None]:

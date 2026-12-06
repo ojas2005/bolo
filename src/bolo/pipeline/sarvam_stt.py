@@ -2,8 +2,9 @@
 
 import asyncio
 import base64
-from collections import deque
-from collections.abc import AsyncIterator
+import json
+from collections import Counter, deque
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
 
@@ -18,6 +19,25 @@ MODES = ("transcribe", "codemix", "translit")
 # translit: on 17 real recordings, WER 3.4% vs codemix 54% and transcribe 84.5% (both write
 # Devanagari) for ~15 ms more (end-to-final p50 412 vs 397 ms). Partials stay Devanagari.
 DEFAULT_MODE = "translit"
+MAX_KEYTERMS, MAX_KEYTERM_CHARS = 50, 64  # Saaras v4 limits; out of range ends the session
+
+
+def catalog_keyterms(products: Iterable[Mapping[str, object]]) -> list[str]:
+    """Brand spellings to bias Saaras towards ("Pillsbury", not "Thilsbury").
+
+    Callers say brands, and brands are what STT mangles. The most-stocked brands come
+    first so the 50-term cap drops the rarest; among equals, longer names first, since
+    short everyday words ("Tide", "Lux") are the least likely to be misheard. Where the
+    name extends the brand with a hyphen, use what callers say: "Parle-G Biscuits" gives
+    "Parle-G", not "Parle".
+    """
+    counts: Counter[str] = Counter()
+    for product in products:
+        brand, first = product.get("brand"), str(product["name"]).split()[0]
+        if brand:
+            counts[first if first.startswith(f"{brand}-") else str(brand)] += 1
+    ranked = sorted(counts, key=lambda term: (-counts[term], -len(term), term))
+    return [term for term in ranked if len(term) <= MAX_KEYTERM_CHARS][:MAX_KEYTERMS]
 
 
 @dataclass
@@ -46,6 +66,7 @@ class SarvamStt:
         retry_delays: tuple[float, ...] = (0.1, 0.3, 0.9),
         final_timeout: float = 10,
         close_timeout: float = 3,
+        keyterms: Sequence[str] = (),
     ) -> None:
         if not settings.sarvam_api_key:
             raise ValueError("set BOLO_SARVAM_API_KEY")
@@ -54,21 +75,22 @@ class SarvamStt:
             raise ValueError(f"Sarvam STT mode must be one of {MODES}")
         if not 0 < keepalive_interval < 60 or final_timeout <= 0:
             raise ValueError("keepalive must be inside 60 s and final timeout positive")
+        if len(keyterms) > MAX_KEYTERMS or any(
+            not term.strip() or len(term) > MAX_KEYTERM_CHARS for term in keyterms
+        ):
+            raise ValueError(f"at most {MAX_KEYTERMS} keyterms of 1-{MAX_KEYTERM_CHARS} chars")
         self._key = settings.sarvam_api_key
-        self._url = (
-            url
-            + "?"
-            + urlencode(
-                dict(
-                    model="saaras:v4",
-                    language_code="hi-IN",
-                    mode=self.mode,
-                    endpointing="manual",
-                    sample_rate=16000,
-                    encoding="linear16",
-                )
-            )
+        query = dict(
+            model="saaras:v4",
+            language_code="hi-IN",
+            mode=self.mode,
+            endpointing="manual",
+            sample_rate="16000",
+            encoding="linear16",
         )
+        if keyterms:
+            query["keyterms"] = json.dumps(list(keyterms))  # a JSON array, not a CSV string
+        self._url = url + "?" + urlencode(query)
         self._vad = vad if vad is not None else SileroVad()  # Same settings as Conversation.
         self._keepalive = keepalive_interval
         self._retry_delays, self._final_timeout = retry_delays, final_timeout
