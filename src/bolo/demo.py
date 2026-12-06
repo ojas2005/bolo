@@ -1,4 +1,4 @@
-"""Local browser voice demo: Groq Whisper + Groq LLM + Sarvam (or macOS say)."""
+"""Local browser voice demo: Streaming STT + Groq LLM + Sarvam (or macOS say)."""
 
 import argparse
 import asyncio
@@ -25,6 +25,7 @@ from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.livekit_io import LiveKitAudioOut, caller_frames
 from bolo.pipeline.mac_tts import MacSayTts
 from bolo.pipeline.orchestrator import Conversation
+from bolo.pipeline.sarvam_stt import MODES, SarvamStt
 from bolo.pipeline.sarvam_tts import DEFAULT_SPEAKER, SarvamTts
 from bolo.pipeline.stages import Tts
 from bolo.pipeline.vad import SileroVad
@@ -70,6 +71,8 @@ async def _call(
     fillers: FillerCache | None,
     phone: str,
     shop_name: str,
+    stt_provider: str | None = None,
+    stt_mode: str | None = None,
 ) -> None:
     assert settings.groq_api_key and settings.shop_api_token
     call_id = "demo-" + secrets.token_hex(12)
@@ -92,7 +95,12 @@ async def _call(
                 system=system_prompt(shop_name),
                 llm=_OrderLlm(llm, tools),
                 vad=SileroVad(),
-                stt=GroqWhisperStt(client),
+                stt=(
+                    SarvamStt(settings, mode=stt_mode)
+                    if (stt_provider or ("sarvam" if settings.sarvam_api_key else "groq"))
+                    == "sarvam"
+                    else GroqWhisperStt(client)
+                ),
                 tts=tts,
                 audio_out=output,
                 tools=tools,
@@ -127,6 +135,8 @@ async def demo_room(
     *,
     voice: str = "Rishi",
     tts_provider: str | None = None,
+    stt_provider: str | None = None,
+    stt_mode: str | None = None,
     speaker: str = DEFAULT_SPEAKER,
     phone: str = "9999999999",
     shop_name: str = "Bolo Kirana",
@@ -154,7 +164,18 @@ async def demo_room(
             return
         identity = participant.identity
         task = asyncio.create_task(
-            _call(settings, room, identity, llm, tts, fillers, phone, shop_name)
+            _call(
+                settings,
+                room,
+                identity,
+                llm,
+                tts,
+                fillers,
+                phone,
+                shop_name,
+                stt_provider,
+                stt_mode,
+            )
         )
         calls[identity] = task
 
@@ -188,7 +209,14 @@ async def demo_room(
 
 
 async def _run(
-    name: str, voice: str, phone: str, shop_name: str, tts: str | None, speaker: str
+    name: str,
+    voice: str,
+    phone: str,
+    shop_name: str,
+    tts: str | None,
+    speaker: str,
+    stt: str | None,
+    stt_mode: str | None,
 ) -> None:
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -201,6 +229,8 @@ async def _run(
         phone=phone,
         shop_name=shop_name,
         tts_provider=tts,
+        stt_provider=stt,
+        stt_mode=stt_mode,
         speaker=speaker,
     ) as room:
         room.on("disconnected", lambda *_: stopped.set())
@@ -212,10 +242,23 @@ if __name__ == "__main__":
     parser.add_argument("--room", default="demo")
     parser.add_argument("--voice", default="Rishi", help="installed macOS say voice (e.g. Lekha)")
     parser.add_argument("--tts", choices=("sarvam", "say"), help="default: sarvam when key is set")
+    parser.add_argument("--stt", choices=("sarvam", "groq"), help="default: sarvam when key is set")
+    parser.add_argument("--stt-mode", choices=MODES, help="Sarvam final transcript mode")
     parser.add_argument("--speaker", default=DEFAULT_SPEAKER, help="Sarvam Bulbul v4 persona")
     parser.add_argument("--phone", default="9999999999", help="demo customer phone for orders")
     parser.add_argument("--shop-name", default="Bolo Kirana")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
     logging.getLogger("livekit").setLevel(logging.ERROR)
-    asyncio.run(_run(args.room, args.voice, args.phone, args.shop_name, args.tts, args.speaker))
+    asyncio.run(
+        _run(
+            args.room,
+            args.voice,
+            args.phone,
+            args.shop_name,
+            args.tts,
+            args.speaker,
+            args.stt,
+            args.stt_mode,
+        )
+    )

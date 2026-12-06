@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     livekit_api_key: SecretStr | None = None
     livekit_api_secret: SecretStr | None = None
     sarvam_api_key: SecretStr | None = None
+    sarvam_stt_mode: str = "transcribe"
     deepgram_api_key: SecretStr | None = None
     llm_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
