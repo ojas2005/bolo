@@ -20,6 +20,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from bolo.config import Settings
+from bolo.livekit import room_token
 from bolo.observability.trace import Stage, summarize
 from bolo.shop.db import init_db
 from bolo.shop.events import OrderEvents
@@ -117,6 +118,17 @@ class StatusIn(BaseModel):
 
 class LoginIn(BaseModel):
     token: str = Field(max_length=200)
+
+
+class LiveKitIn(BaseModel, extra="forbid"):
+    room: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+class LiveKitToken(BaseModel):
+    url: str
+    token: str
+    room: str
+    identity: str
 
 
 class TraceIn(BaseModel):
@@ -235,6 +247,16 @@ def create_app(
 
     app = FastAPI(title="Bolo shop", lifespan=lifespan)
     api = APIRouter(dependencies=[Depends(require_token)])
+
+    @api.post("/livekit/token")
+    async def livekit_token(body: LiveKitIn, response: Response) -> LiveKitToken:
+        identity = "caller-" + secrets.token_hex(16)
+        try:
+            url, access_token = room_token(settings, body.room, identity)
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        response.headers["Cache-Control"] = "no-store"
+        return LiveKitToken(url=url, token=access_token, room=body.room, identity=identity)
 
     @app.post("/auth/login", status_code=204)
     async def login(body: LoginIn, request: Request, response: Response) -> None:
