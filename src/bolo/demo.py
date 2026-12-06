@@ -153,7 +153,11 @@ async def demo_room(
         raise ValueError("set BOLO_GROQ_API_KEY and BOLO_SHOP_API_TOKEN")
     url, token = room_token(settings, name, "agent-" + secrets.token_hex(8))
     room = rtc.Room()
-    llm = GroqProvider.from_key(settings.groq_api_key.get_secret_value(), settings.groq_model)
+    llm = GroqProvider.from_key(
+        settings.groq_api_key.get_secret_value(),
+        settings.groq_model,
+        reasoning_effort=settings.groq_reasoning_effort,
+    )
     tts_provider = tts_provider or ("sarvam" if settings.sarvam_api_key else "say")
     tts: SarvamTts | MacSayTts = (
         SarvamTts(settings, speaker) if tts_provider == "sarvam" else MacSayTts(voice)

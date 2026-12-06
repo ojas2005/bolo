@@ -231,3 +231,14 @@ async def test_a_failed_tool_call_after_a_spoken_question_ends_the_turn_on_it() 
     p = _provider([asked_then_failed, _text("never")], seen)
     out = [t async for t in p.stream("s", HISTORY, Tools())]
     assert "".join(out) == "Delivery ya pickup?" and len(seen) == 1
+
+
+async def test_reasoning_effort_is_sent_only_when_configured() -> None:
+    seen: list[dict[str, Any]] = []
+    p = _provider([_text("ok")], seen)
+    assert [t async for t in p.stream("s", HISTORY)] == ["ok"]
+    assert "reasoning_effort" not in seen[0]  # Groq's own default unless asked
+    p._reasoning_effort = "low"
+    [t async for t in p.stream("s", HISTORY)]
+    assert seen[1]["reasoning_effort"] == "low"
+    assert GroqProvider.from_key("k", "m", reasoning_effort="low")._reasoning_effort == "low"
