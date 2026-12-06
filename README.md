@@ -34,3 +34,56 @@ CI runs ruff, mypy (strict), pytest and a gitleaks secret scan on every push.
 Run the agent workers, LiveKit and Postgres in an India region (for example AWS `ap-south-1` Mumbai) and use providers' India endpoints where offered. Every stage of a turn talks to a provider, so one ocean crossing costs more than the whole 30 ms network budget. Indian phone numbers also require SIP and media to terminate in India (TRAI).
 
 Before answering a call, run `bolo.pipeline.warmup.warm_up(llm, tts)`: it opens the LLM connection and builds the filler cache (which opens the TTS socket) in parallel, so the first turn is as fast as later ones. The provider clients keep idle connections for 120 s, so a turn never pays the TLS handshake again.
+
+## Try a voice call locally
+
+Requires macOS with the `Rishi` (en_IN) or `Lekha` (hi_IN) voice installed, Docker,
+Postgres on port 5433, and `BOLO_GROQ_API_KEY` available to `Settings` (environment
+or your existing local settings). No Sarvam key is needed. In each terminal, set:
+
+```sh
+export BOLO_DATABASE_URL=postgresql://postgres@127.0.0.1:5433/bolo_demo
+export BOLO_SHOP_URL=http://127.0.0.1:8000
+export BOLO_SHOP_API_TOKEN=local-demo-token
+export BOLO_LIVEKIT_URL=ws://localhost:7880
+export BOLO_LIVEKIT_API_KEY=devkey
+export BOLO_LIVEKIT_API_SECRET=secret
+export BOLO_GROQ_MODEL=openai/gpt-oss-20b
+```
+
+Create the demo database once, then start the shop API (tables/catalog are seeded):
+
+```sh
+createdb -h 127.0.0.1 -p 5433 -U postgres bolo_demo
+uv run uvicorn bolo.shop.app:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal with the exports above:
+
+```sh
+docker compose -f infra/livekit/docker-compose.yml up -d
+uv run python -m bolo.demo --room demo
+```
+
+Open <http://localhost:8000/dashboard/call.html>, sign in with `local-demo-token`
+at the dashboard if prompted, return to the call page, join room `demo`, allow
+the microphone, and talk after the notice/greeting. Use headphones; press
+**Enable audio** if the browser blocks playback. Try “do packet Amul Taaza”,
+“bas itna hi”, “haan sahi hai”, then “pickup, cash”. Leave to save the call record;
+the agent waits for the next caller. Only one caller should use the room at once.
+The demo uses customer phone `9999999999`; override with `--phone` if needed.
+See real per-turn traces at <http://localhost:8000/dashboard/latency.html>.
+
+TTS uses macOS `say`, defaulting to Rishi for Roman-script replies; try
+`--voice Lekha` to compare. This is a local demo voice, not production TTS.
+Whisper waits for a whole utterance and 400 ms of silence before an HTTP
+transcription request: it has no interim results and adds non-streaming latency.
+The existing Conversation still handles consent, fillers, barge-in, preemption,
+and turn detection. Both audio providers remain replaceable through the existing
+STT/TTS interfaces.
+
+Stop the agent and API with Ctrl-C, then stop the local LiveKit service:
+
+```sh
+docker compose -f infra/livekit/docker-compose.yml down
+```

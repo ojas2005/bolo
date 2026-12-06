@@ -397,10 +397,12 @@ class Conversation:
         if self.notice:
             # Spoken outside the cancellable reply task, so barge-in can't cut it short.
             await self._say(_once(self.notice), TurnTrace(self.call_id, 0), [])
+            log.info("call %s agent: %s", self.call_id, self.notice)
             self.notice_played = True
         if self.greeting:
             heard = await self._speak(_once(self.greeting), TurnTrace(self.call_id, 0))
             self.history.append({"role": "assistant", "content": heard or self.greeting})
+            log.info("call %s agent: %s", self.call_id, heard or self.greeting)
         while (turn := await self._turns.get()) is not None:
             text, trace = turn
             preempt, self._preempt = self._preempt, None
@@ -416,6 +418,7 @@ class Conversation:
                 if self.on_caller_turn:
                     self.on_caller_turn()
                 self.history.append({"role": "user", "content": text})
+                log.info("call %s caller: %s", self.call_id, text)
                 if preempt:
                     preempt.confirmed.set()
                 tokens = self._preempt_tokens(preempt) if preempt else self._think(trace)
@@ -425,6 +428,7 @@ class Conversation:
                     await self._stop_preempt(preempt)
             # Models reject empty assistant turns; "..." keeps the history well-formed.
             self.history.append({"role": "assistant", "content": heard or "..."})
+            log.info("call %s agent: %s", self.call_id, heard or "...")
             if self.sink:
                 task = asyncio.create_task(self.sink.record(trace))
                 self._background.add(task)
