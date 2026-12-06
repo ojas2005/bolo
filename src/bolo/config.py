@@ -16,4 +16,5 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     groq_model: str = "openai/gpt-oss-120b"
     database_url: str = "postgresql://localhost/bolo"
+    shop_url: str = "http://127.0.0.1:8000"
     shop_api_token: SecretStr | None = None
