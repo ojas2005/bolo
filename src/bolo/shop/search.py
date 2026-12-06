@@ -52,7 +52,10 @@ def _number(tok: str) -> float | None:
 
 def parse(query: str) -> ParsedQuery:
     # "5kg" -> "5 kg", "500ml" -> "500 ml"
-    toks = re.sub(r"(\d)([a-z])", r"\1 \2", query.lower()).replace(",", " ").split()
+    # STT punctuates ("kar do. Bas."): drop sentence marks so fillers still match, but keep
+    # decimal points ("1.5 kilo").
+    text = re.sub(r"[,?!।]|\.(?!\d)", " ", query.lower())
+    toks = re.sub(r"(\d)([a-z])", r"\1 \2", text).split()
     qty: Quantity | None = None
     rest: list[str] = []
     i = 0

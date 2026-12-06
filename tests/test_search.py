@@ -21,6 +21,9 @@ PHRASES = json.loads((Path(__file__).parent / "data" / "search_phrases.json").re
         ("ek darjan ande", "ande", Quantity(1, "dozen")),
         ("bhaiya atta bhej do", "atta", None),  # trailing "do" means "give", not two
         ("Amul Gold", "amul gold", None),
+        ("Maggi chaar packet kar do. Bas.", "maggi", Quantity(4, "pack")),  # STT punctuation
+        ("Theek hai, ek pack de do. Bas.", "theek", Quantity(1, "pack")),
+        ("1.5 kilo atta?", "atta", Quantity(1.5, "kg")),  # a decimal point is not a full stop
     ],
 )
 def test_parse(query: str, text: str, qty: Quantity | None) -> None:
