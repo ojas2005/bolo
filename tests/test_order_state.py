@@ -102,6 +102,23 @@ async def test_confirm_needs_fulfilment_and_delivery_needs_address() -> None:
     assert await s.confirm(Shop().place) == 1042
 
 
+def test_a_size_change_swaps_the_line_in_place() -> None:
+    # BL-28 TS-07: "atta paanch kilo kar do, ek bag" is one 5 kg pack, not five 1 kg packs.
+    s = OrderSession("+919876543210")
+    s.add_item(ATTA_1, 1)
+    s.add_item(TAAZA, 2)
+    s.update_item(ATTA_1.id, 1, ATTA_5)
+    assert [(pid, ln.product.size, ln.qty) for pid, ln in s.cart.items()] == [
+        (ATTA_5.id, "5 kg", 1), (TAAZA.id, "500 ml", 2)]  # fmt: skip
+    assert s.total_paise == 30000 + 2 * 2700
+    with pytest.raises(ToolError) as e:
+        s.update_item(TAAZA.id, 3, ATTA_5)  # that size is already a line
+    assert code(e) == "already_in_cart"
+    assert s.cart[TAAZA.id].qty == 2  # a refused swap changes nothing
+    s.update_item(TAAZA.id, 3, TAAZA)  # same product: just a quantity change
+    assert s.cart[TAAZA.id].qty == 3
+
+
 def test_cart_rules() -> None:
     s = OrderSession("+919876543210")
     s.add_item(TAAZA, 1)

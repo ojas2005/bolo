@@ -97,9 +97,20 @@ class OrderSession:
         self.cart[product.id] = CartLine(product, _valid_qty(qty))
         self._cart_changed()
 
-    def update_item(self, product_id: int, qty: int) -> None:
+    def update_item(self, product_id: int, qty: int, swap: Product | None = None) -> None:
+        """Change a line's quantity, or swap it to another size ("atta 5 kilo kar do, ek bag")."""
         self._editing()
-        self._line(product_id).qty = _valid_qty(qty)
+        line, qty = self._line(product_id), _valid_qty(qty)
+        if swap and swap.id != product_id:
+            if swap.id in self.cart:
+                raise ToolError("already_in_cart", "That size is already in the cart; update it "
+                                "and remove this line.")  # fmt: skip
+            # Rebuild in order so the read-back keeps the caller's sequence.
+            self.cart = {
+                (swap.id if pid == product_id else pid): ln for pid, ln in self.cart.items()
+            }
+            line.product = swap
+        line.qty = qty
         self._cart_changed()
 
     def remove_item(self, product_id: int) -> None:
