@@ -134,7 +134,7 @@ async def test_room_cancels_departed_caller_and_serves_next(monkeypatch):
 
     llm = SimpleNamespace(aclose=AsyncMock())
     monkeypatch.setattr(demo.rtc, "Room", Room)
-    monkeypatch.setattr(demo.GroqProvider, "from_key", lambda *args: llm)
+    monkeypatch.setattr(demo.GroqProvider, "from_key", lambda *args, **kwargs: llm)
     monkeypatch.setattr(demo, "room_token", lambda *args: ("ws://fake", "fake"))
     monkeypatch.setattr(demo, "warm_up", AsyncMock(return_value=None))
     started, saved = [], []
@@ -294,7 +294,7 @@ async def test_sarvam_default_speaker_override_and_cleanup(monkeypatch):
 
     monkeypatch.setattr(demo.rtc, "Room", Room)
     monkeypatch.setattr(
-        demo.GroqProvider, "from_key", lambda *args: SimpleNamespace(aclose=AsyncMock())
+        demo.GroqProvider, "from_key", lambda *args, **kwargs: SimpleNamespace(aclose=AsyncMock())
     )
     monkeypatch.setattr(demo, "room_token", lambda *args: ("ws://fake", "fake"))
     warm = AsyncMock(return_value=None)
