@@ -1,4 +1,4 @@
-"""A frame-for-frame echo participant; no models, framing or resampling pipeline."""
+"""Echo caller audio through the pipeline contracts; no models or external APIs."""
 
 import argparse
 import asyncio
@@ -6,30 +6,22 @@ import logging
 import secrets
 import signal
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 
 from livekit import rtc
 
 from bolo.config import Settings
 from bolo.livekit import room_token
+from bolo.pipeline.livekit_io import LiveKitAudioOut, caller_frames
 
 logger = logging.getLogger(__name__)
 
 
-async def _echo(room: rtc.Room, track: rtc.Track) -> None:
-    stream = rtc.AudioStream(track)
-    source = rtc.AudioSource(48000, 1)
-    local = rtc.LocalAudioTrack.create_audio_track(f"echo-{track.sid}", source)
-    publication: rtc.LocalTrackPublication | None = None
-    try:
-        publication = await room.local_participant.publish_track(local)
-        async for event in stream:
-            await source.capture_frame(event.frame)
-    finally:
-        await stream.aclose()
-        if publication and room.isconnected():
-            await room.local_participant.unpublish_track(publication.sid)
-        await source.aclose()
+async def _echo(room: rtc.Room, identity: str) -> None:
+    async with LiveKitAudioOut(room) as output, aclosing(caller_frames(room, identity)) as frames:
+        async for frame in frames:
+            await output.play(frame)
+        await output.flush()
 
 
 @asynccontextmanager
@@ -46,7 +38,7 @@ async def echo_room(settings: Settings, name: str) -> AsyncIterator[rtc.Room]:
         participant: rtc.RemoteParticipant,
     ) -> None:
         if track.kind == rtc.TrackKind.KIND_AUDIO:
-            task = asyncio.create_task(_echo(room, track))
+            task = asyncio.create_task(_echo(room, participant.identity))
             tasks[track.sid] = task
 
             def done(finished: asyncio.Task[None]) -> None:
