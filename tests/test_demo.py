@@ -279,3 +279,38 @@ async def test_full_order_and_empty_reply_fallback(monkeypatch):
     assert orders[0]["fulfilment"] == "pickup" and orders[0]["payment"] == "cash"
     assert record["order_id"] == 42 and record["notice_played"] is True
     assert record["transcript"][-1]["content"] == "Maaf kijiye, ek baar phir boliye?"
+
+
+async def test_sarvam_default_speaker_override_and_cleanup(monkeypatch):
+    from bolo.pipeline.mac_tts import MacSayTts
+    from bolo.pipeline.sarvam_tts import SarvamTts
+
+    class Room:
+        def on(self, name):
+            return lambda fn: fn
+
+        connect = AsyncMock()
+        disconnect = AsyncMock()
+
+    monkeypatch.setattr(demo.rtc, "Room", Room)
+    monkeypatch.setattr(
+        demo.GroqProvider, "from_key", lambda *args: SimpleNamespace(aclose=AsyncMock())
+    )
+    monkeypatch.setattr(demo, "room_token", lambda *args: ("ws://fake", "fake"))
+    warm = AsyncMock(return_value=None)
+    monkeypatch.setattr(demo, "warm_up", warm)
+    settings = Settings(
+        _env_file=None,
+        groq_api_key="test",
+        shop_api_token="test",
+        sarvam_api_key="test",
+    )
+    async with demo.demo_room(settings, "demo", speaker="ritu_hi_customer"):
+        tts = warm.call_args.args[1]
+        assert isinstance(tts, SarvamTts)
+        assert tts.speaker == "ritu_hi_customer"
+    assert tts._closed
+    async with demo.demo_room(settings, "demo", tts_provider="say", voice="Lekha"):
+        tts = warm.call_args.args[1]
+        assert isinstance(tts, MacSayTts)
+        assert tts.voice == "Lekha"

@@ -167,8 +167,9 @@ class Conversation:
     async def _apologize(self) -> None:
         if not self._tts_failed:
             try:
-                async for audio in self.tts.synthesize(APOLOGY):
-                    await self._play(audio)
+                async with aclosing(self.tts.synthesize(APOLOGY)) as stream:
+                    async for audio in stream:
+                        await self._play(audio)
                 self.history.append({"role": "assistant", "content": APOLOGY})
                 return
             except Exception:
@@ -515,9 +516,12 @@ class Conversation:
                 # start twice beats ending the call over one TTS hiccup.
                 for attempt in range(2):
                     try:
-                        async for audio in self.tts.synthesize(phrase):
-                            trace.mark("tts_first_audio")
-                            await audio_q.put((n, phrase, audio))
+                        # Cancellation can happen in put(), while the generator is paused
+                        # at yield. Close it now so the provider discards queued audio.
+                        async with aclosing(self.tts.synthesize(phrase)) as stream:
+                            async for audio in stream:
+                                trace.mark("tts_first_audio")
+                                await audio_q.put((n, phrase, audio))
                         break
                     except Exception:
                         log.exception("call %s: TTS attempt %d failed", self.call_id, attempt + 1)

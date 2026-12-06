@@ -37,9 +37,11 @@ Before answering a call, run `bolo.pipeline.warmup.warm_up(llm, tts)`: it opens 
 
 ## Try a voice call locally
 
-Requires macOS with the `Rishi` (en_IN) or `Lekha` (hi_IN) voice installed, Docker,
+Requires Docker,
 Postgres on port 5433, and `BOLO_GROQ_API_KEY` available to `Settings` (environment
-or your existing local settings). No Sarvam key is needed. In each terminal, set:
+or your existing local settings). Set `BOLO_SARVAM_API_KEY` through the same settings
+for streaming Bulbul speech. Without it, the demo uses macOS `say` (requires the
+`Rishi` or `Lekha` voice installed). In each terminal, set:
 
 ```sh
 export BOLO_DATABASE_URL=postgresql://postgres@127.0.0.1:5433/bolo_demo
@@ -62,7 +64,7 @@ In a second terminal with the exports above:
 
 ```sh
 docker compose -f infra/livekit/docker-compose.yml up -d
-uv run python -m bolo.demo --room demo
+uv run python -m bolo.demo --room demo --tts sarvam
 ```
 
 Open <http://localhost:8000/dashboard/call.html>, sign in with `local-demo-token`
@@ -74,8 +76,11 @@ the agent waits for the next caller. Only one caller should use the room at once
 The demo uses customer phone `9999999999`; override with `--phone` if needed.
 See real per-turn traces at <http://localhost:8000/dashboard/latency.html>.
 
-TTS uses macOS `say`, defaulting to Rishi for Roman-script replies; try
-`--voice Lekha` to compare. This is a local demo voice, not production TTS.
+TTS defaults to Sarvam when its key is set, otherwise macOS `say`. Sarvam keeps a
+Bulbul v4 Flash socket open across phrases and turns and streams 16 kHz PCM through
+the existing 0.5 s audio queue. Use `--speaker shubh_enhi_banking` (default),
+`--speaker simran_hi_assistant`, or `--speaker ritu_hi_customer` to compare voices.
+To use the local macOS voice explicitly, pass `--tts say --voice Rishi` (or `Lekha`).
 Whisper waits for a whole utterance and 400 ms of silence before an HTTP
 transcription request: it has no interim results and adds non-streaming latency.
 The existing Conversation still handles consent, fillers, barge-in, preemption,
