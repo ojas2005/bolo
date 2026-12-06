@@ -8,3 +8,4 @@ __pycache__/
 ~$*.xlsx
 .DS_Store
 eval/results/
+eval/testset/audio/synthetic/

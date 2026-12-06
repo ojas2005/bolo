@@ -1,0 +1,623 @@
+[
+  {
+    "id": "U01",
+    "text": "do packet Amul Taaza paanch sau ml wale dena",
+    "devanagari": "दो पैकेट अमूल ताज़ा पाँच सौ एमएल वाले देना",
+    "expected": [
+      {
+        "name": "Amul Taaza Milk",
+        "size": "500 ml",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U02",
+    "text": "ek kilo Aashirvaad atta chahiye",
+    "devanagari": "एक किलो आशीर्वाद आटा चाहिए",
+    "expected": [
+      {
+        "name": "Aashirvaad Atta",
+        "size": "1 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U03",
+    "text": "do packet Amul Taaza paanch sau ml aur ek kilo Aashirvaad atta de do",
+    "devanagari": "दो पैकेट अमूल ताज़ा पाँच सौ एमएल और एक किलो आशीर्वाद आटा दे दो",
+    "expected": [
+      {
+        "name": "Amul Taaza Milk",
+        "size": "500 ml",
+        "qty": 2
+      },
+      {
+        "name": "Aashirvaad Atta",
+        "size": "1 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U04",
+    "text": "Amul Gold dedh litre chahiye paanch sau ml ke teen packet kar dena",
+    "devanagari": "अमूल गोल्ड डेढ़ लीटर चाहिए पाँच सौ एमएल के तीन पैकेट कर देना",
+    "expected": [
+      {
+        "name": "Amul Gold Milk",
+        "size": "500 ml",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "U05",
+    "text": "Mother Dairy toned doodh dhai litre paanch sau ml ke paanch packet bhejna",
+    "devanagari": "मदर डेयरी टोन्ड दूध ढाई लीटर पाँच सौ एमएल के पाँच पैकेट भेजना",
+    "expected": [
+      {
+        "name": "Mother Dairy Toned Milk",
+        "size": "500 ml",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "U06",
+    "text": "ek darjan ande chahiye chhe chhe wale do pack",
+    "devanagari": "एक दर्जन अंडे चाहिए छह छह वाले दो पैक",
+    "expected": [
+      {
+        "name": "Eggs",
+        "size": "6 pcs",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U07",
+    "text": "Amul butter sau gram ka ek packet dena",
+    "devanagari": "अमूल बटर सौ ग्राम का एक पैकेट देना",
+    "expected": [
+      {
+        "name": "Amul Butter",
+        "size": "100 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U08",
+    "text": "Amul butter paanch sau gram wala ek aur Masti dahi chaar sau gram wala ek",
+    "devanagari": "अमूल बटर पाँच सौ ग्राम वाला एक और मस्ती दही चार सौ ग्राम वाला एक",
+    "expected": [
+      {
+        "name": "Amul Butter",
+        "size": "500 g",
+        "qty": 1
+      },
+      {
+        "name": "Amul Masti Dahi",
+        "size": "400 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U09",
+    "text": "Amul paneer do sau gram ke do pack rakh dena",
+    "devanagari": "अमूल पनीर दो सौ ग्राम के दो पैक रख देना",
+    "expected": [
+      {
+        "name": "Amul Paneer",
+        "size": "200 g",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U10",
+    "text": "Aashirvaad atta ek kilo nahi paanch kilo wala bag dena ek",
+    "devanagari": "आशीर्वाद आटा एक किलो नहीं पाँच किलो वाला बैग देना एक",
+    "expected": [
+      {
+        "name": "Aashirvaad Atta",
+        "size": "5 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U11",
+    "text": "Aashirvaad atta das kilo ka ek bag milega",
+    "devanagari": "आशीर्वाद आटा दस किलो का एक बैग मिलेगा",
+    "expected": [
+      {
+        "name": "Aashirvaad Atta",
+        "size": "10 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U12",
+    "text": "Pillsbury chakki atta paanch kilo ka ek bag chahiye",
+    "devanagari": "पिल्सबरी चक्की आटा पाँच किलो का एक बैग चाहिए",
+    "expected": [
+      {
+        "name": "Pillsbury Chakki Atta",
+        "size": "5 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U13",
+    "text": "Rajdhani besan paanch sau gram ke do packet aur suji paanch sau gram ka ek",
+    "devanagari": "राजधानी बेसन पाँच सौ ग्राम के दो पैकेट और सूजी पाँच सौ ग्राम का एक",
+    "expected": [
+      {
+        "name": "Rajdhani Besan",
+        "size": "500 g",
+        "qty": 2
+      },
+      {
+        "name": "Suji",
+        "size": "500 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U14",
+    "text": "India Gate basmati chawal ek kilo ke do packet kar do",
+    "devanagari": "इंडिया गेट बासमती चावल एक किलो के दो पैकेट कर दो",
+    "expected": [
+      {
+        "name": "India Gate Basmati Rice",
+        "size": "1 kg",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U15",
+    "text": "Daawat rozana basmati paanch kilo ka ek bag bhej dena",
+    "devanagari": "दावत रोज़ाना बासमती पाँच किलो का एक बैग भेज देना",
+    "expected": [
+      {
+        "name": "Daawat Rozana Basmati Rice",
+        "size": "5 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U16",
+    "text": "Tata Sampann toor dal ek kilo ka ek packet chahiye",
+    "devanagari": "टाटा संपन्न तूर दाल एक किलो का एक पैकेट चाहिए",
+    "expected": [
+      {
+        "name": "Tata Sampann Toor Dal",
+        "size": "1 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U17",
+    "text": "moong dal ek kilo aur masoor dal ek kilo dena",
+    "devanagari": "मूंग दाल एक किलो और मसूर दाल एक किलो देना",
+    "expected": [
+      {
+        "name": "Moong Dal",
+        "size": "1 kg",
+        "qty": 1
+      },
+      {
+        "name": "Masoor Dal",
+        "size": "1 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U18",
+    "text": "rajma paanch sau gram ke teen packet dena dedh kilo ho jayega",
+    "devanagari": "राजमा पाँच सौ ग्राम के तीन पैकेट देना डेढ़ किलो हो जाएगा",
+    "expected": [
+      {
+        "name": "Rajma",
+        "size": "500 g",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "U19",
+    "text": "kabuli chana paanch sau gram ke paanch packet dhai kilo chahiye",
+    "devanagari": "काबुली चना पाँच सौ ग्राम के पाँच पैकेट ढाई किलो चाहिए",
+    "expected": [
+      {
+        "name": "Kabuli Chana",
+        "size": "500 g",
+        "qty": 5
+      }
+    ]
+  },
+  {
+    "id": "U20",
+    "text": "Fortune sunflower oil ek litre ki do bottle bhejna",
+    "devanagari": "फॉर्च्यून सनफ्लावर ऑयल एक लीटर की दो बोतल भेजना",
+    "expected": [
+      {
+        "name": "Fortune Sunflower Oil",
+        "size": "1 l",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U21",
+    "text": "Saffola Gold oil ek litre wala ek aur Amul ghee ek litre ka ek",
+    "devanagari": "सफोला गोल्ड ऑयल एक लीटर वाला एक और अमूल घी एक लीटर का एक",
+    "expected": [
+      {
+        "name": "Saffola Gold Oil",
+        "size": "1 l",
+        "qty": 1
+      },
+      {
+        "name": "Amul Pure Ghee",
+        "size": "1 l",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U22",
+    "text": "Tata namak ek kilo ke do packet nahi teen kar do",
+    "devanagari": "टाटा नमक एक किलो के दो पैकेट नहीं तीन कर दो",
+    "expected": [
+      {
+        "name": "Tata Salt",
+        "size": "1 kg",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "U23",
+    "text": "Madhur cheeni ek kilo ke paanch packet nahi bas do rakhna",
+    "devanagari": "मधुर चीनी एक किलो के पाँच पैकेट नहीं बस दो रखना",
+    "expected": [
+      {
+        "name": "Madhur Sugar",
+        "size": "1 kg",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U24",
+    "text": "MDH deggi mirch sau gram aur Everest garam masala sau gram ek ek",
+    "devanagari": "एमडीएच देग्गी मिर्च सौ ग्राम और एवरेस्ट गरम मसाला सौ ग्राम एक एक",
+    "expected": [
+      {
+        "name": "MDH Deggi Mirch",
+        "size": "100 g",
+        "qty": 1
+      },
+      {
+        "name": "Everest Garam Masala",
+        "size": "100 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U25",
+    "text": "jeera sau gram ke do packet de dena",
+    "devanagari": "जीरा सौ ग्राम के दो पैकेट दे देना",
+    "expected": [
+      {
+        "name": "Jeera",
+        "size": "100 g",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U26",
+    "text": "Tata Tea Gold dhai sau gram ke do packet",
+    "devanagari": "टाटा टी गोल्ड ढाई सौ ग्राम के दो पैकेट",
+    "expected": [
+      {
+        "name": "Tata Tea Gold",
+        "size": "250 g",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U27",
+    "text": "Nescafe Classic pachaas gram ka ek jar chahiye",
+    "devanagari": "नेस्कैफे क्लासिक पचास ग्राम का एक जार चाहिए",
+    "expected": [
+      {
+        "name": "Nescafe Classic",
+        "size": "50 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U28",
+    "text": "Parle-G dhai sau gram ke chaar packet bhej do",
+    "devanagari": "पारले जी ढाई सौ ग्राम के चार पैकेट भेज दो",
+    "expected": [
+      {
+        "name": "Parle-G Biscuits",
+        "size": "250 g",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "U29",
+    "text": "Britannia Marie Gold dhai sau gram aur Good Day do sau gram ek ek packet",
+    "devanagari": "ब्रिटानिया मैरी गोल्ड ढाई सौ ग्राम और गुड डे दो सौ ग्राम एक एक पैकेट",
+    "expected": [
+      {
+        "name": "Britannia Marie Gold",
+        "size": "250 g",
+        "qty": 1
+      },
+      {
+        "name": "Britannia Good Day",
+        "size": "200 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U30",
+    "text": "Haldiram aloo bhujia do sau gram ke do packet dena",
+    "devanagari": "हल्दीराम आलू भुजिया दो सौ ग्राम के दो पैकेट देना",
+    "expected": [
+      {
+        "name": "Haldiram Aloo Bhujia",
+        "size": "200 g",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U31",
+    "text": "Haldiram moong dal namkeen do sau gram wala ek packet",
+    "devanagari": "हल्दीराम मूंग दाल नमकीन दो सौ ग्राम वाला एक पैकेट",
+    "expected": [
+      {
+        "name": "Haldiram Moong Dal",
+        "size": "200 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U32",
+    "text": "Maggi sattar gram wale chhe packet aur Kissan ketchup paanch sau gram ka ek",
+    "devanagari": "मैगी सत्तर ग्राम वाले छह पैकेट और किसान केचप पाँच सौ ग्राम का एक",
+    "expected": [
+      {
+        "name": "Maggi Masala Noodles",
+        "size": "70 g",
+        "qty": 6
+      },
+      {
+        "name": "Kissan Tomato Ketchup",
+        "size": "500 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U33",
+    "text": "Britannia bread chaar sau gram ka ek packet aur chhe ande",
+    "devanagari": "ब्रिटानिया ब्रेड चार सौ ग्राम का एक पैकेट और छह अंडे",
+    "expected": [
+      {
+        "name": "Britannia Bread",
+        "size": "400 g",
+        "qty": 1
+      },
+      {
+        "name": "Eggs",
+        "size": "6 pcs",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U34",
+    "text": "Surf Excel Easy Wash ek kilo ke do packet chahiye",
+    "devanagari": "सर्फ एक्सेल ईज़ी वॉश एक किलो के दो पैकेट चाहिए",
+    "expected": [
+      {
+        "name": "Surf Excel Easy Wash",
+        "size": "1 kg",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U35",
+    "text": "Surf Excel nahi Tide detergent ek kilo ka ek packet kar do",
+    "devanagari": "सर्फ एक्सेल नहीं टाइड डिटर्जेंट एक किलो का एक पैकेट कर दो",
+    "expected": [
+      {
+        "name": "Tide Detergent",
+        "size": "1 kg",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U36",
+    "text": "Vim liquid paanch sau ml ki ek bottle aur Harpic paanch sau ml ki do",
+    "devanagari": "विम लिक्विड पाँच सौ एमएल की एक बोतल और हार्पिक पाँच सौ एमएल की दो",
+    "expected": [
+      {
+        "name": "Vim Liquid",
+        "size": "500 ml",
+        "qty": 1
+      },
+      {
+        "name": "Harpic",
+        "size": "500 ml",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "U37",
+    "text": "Colgate Strong Teeth do sau gram ka ek aur Clinic Plus ek sau pachhattar ml ka ek",
+    "devanagari": "कोलगेट स्ट्रॉन्ग टीथ दो सौ ग्राम का एक और क्लिनिक प्लस एक सौ पचहत्तर एमएल का एक",
+    "expected": [
+      {
+        "name": "Colgate Strong Teeth",
+        "size": "200 g",
+        "qty": 1
+      },
+      {
+        "name": "Clinic Plus Shampoo",
+        "size": "175 ml",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U38",
+    "text": "Bisleri ek litre ki teen bottle aur Sprite saat sau pachaas ml ki ek bottle",
+    "devanagari": "बिसलेरी एक लीटर की तीन बोतल और स्प्राइट सात सौ पचास एमएल की एक बोतल",
+    "expected": [
+      {
+        "name": "Bisleri Water",
+        "size": "1 l",
+        "qty": 3
+      },
+      {
+        "name": "Sprite",
+        "size": "750 ml",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U39",
+    "text": "delivery kar dena ghar number baarah gali teen Shanti Nagar mandir ke paas",
+    "devanagari": "डिलीवरी कर देना घर नंबर बारह गली तीन शांति नगर मंदिर के पास",
+    "expected": [],
+    "note": "Set delivery address: house 12, lane 3, Shanti Nagar, near the temple."
+  },
+  {
+    "id": "U40",
+    "text": "main dukaan se pickup kar lunga aadhe ghante mein",
+    "devanagari": "मैं दुकान से पिकअप कर लूँगा आधे घंटे में",
+    "expected": [],
+    "note": "Set pickup; caller expects to arrive in half an hour."
+  },
+  {
+    "id": "U41",
+    "text": "cash dunga delivery wale ko chhutte le aana",
+    "devanagari": "कैश दूँगा डिलीवरी वाले को छुट्टे ले आना",
+    "expected": [],
+    "note": "Set cash payment; request change."
+  },
+  {
+    "id": "U42",
+    "text": "UPI kar dungi QR code bhej dena",
+    "devanagari": "यूपीआई कर दूँगी क्यूआर कोड भेज देना",
+    "expected": [],
+    "note": "Set UPI payment; request a QR code."
+  },
+  {
+    "id": "U43",
+    "text": "bas itna hi aur kuch nahi chahiye",
+    "devanagari": "बस इतना ही और कुछ नहीं चाहिए",
+    "expected": [],
+    "note": "Caller has finished adding items; proceed to read-back."
+  },
+  {
+    "id": "U44",
+    "text": "haan sahi hai order pakka kar do",
+    "devanagari": "हाँ सही है ऑर्डर पक्का कर दो",
+    "expected": [],
+    "note": "Confirm the read-back order."
+  },
+  {
+    "id": "U45",
+    "text": "oat milk ek litre wala hai kya",
+    "devanagari": "ओट मिल्क एक लीटर वाला है क्या",
+    "expected": [],
+    "note": "Oat milk is not stocked; explain unavailability, do not add a substitute."
+  },
+  {
+    "id": "U46",
+    "text": "bhaiya kal ka doodh kharab nikla tha malik se callback karwa dena",
+    "devanagari": "भैया कल का दूध खराब निकला था मालिक से कॉलबैक करवा देना",
+    "expected": [],
+    "note": "Record spoiled-milk complaint and callback request; no new items."
+  },
+  {
+    "id": "U47",
+    "text": "hello awaaz kat rahi hai zara phir se bolna",
+    "devanagari": "हेलो आवाज़ कट रही है ज़रा फिर से बोलना",
+    "expected": [],
+    "note": "Ask the agent to repeat; no order change."
+  },
+  {
+    "id": "U48",
+    "text": "Parle-G dhai sau gram ke do packet the na ek aur jod do teen ho jayenge",
+    "devanagari": "पारले जी ढाई सौ ग्राम के दो पैकेट थे ना एक और जोड़ दो तीन हो जाएँगे",
+    "expected": [
+      {
+        "name": "Parle-G Biscuits",
+        "size": "250 g",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "U49",
+    "text": "Tata Sampann toor dal ek kilo ke do packet aur Haldiram bhujia do sau gram ka ek",
+    "devanagari": "टाटा संपन्न तूर दाल एक किलो के दो पैकेट और हल्दीराम भुजिया दो सौ ग्राम का एक",
+    "expected": [
+      {
+        "name": "Tata Sampann Toor Dal",
+        "size": "1 kg",
+        "qty": 2
+      },
+      {
+        "name": "Haldiram Aloo Bhujia",
+        "size": "200 g",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "U50",
+    "text": "Amul Taaza paanch sau ml ke do packet rakhna main pickup karungi UPI se dungi",
+    "devanagari": "अमूल ताज़ा पाँच सौ एमएल के दो पैकेट रखना मैं पिकअप करूँगी यूपीआई से दूँगी",
+    "expected": [
+      {
+        "name": "Amul Taaza Milk",
+        "size": "500 ml",
+        "qty": 2
+      }
+    ],
+    "note": "Also set pickup and UPI payment."
+  }
+]
