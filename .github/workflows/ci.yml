@@ -1,7 +1,6 @@
 name: CI
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -17,6 +16,9 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      BOLO_LIVEKIT_URL: ws://localhost:7880
+      BOLO_LIVEKIT_API_KEY: devkey
+      BOLO_LIVEKIT_API_SECRET: secret
       BOLO_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bolo_test
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +27,20 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - name: Start LiveKit
+        run: |
+          docker run -d --name livekit --network host livekit/livekit-server:v1.13.11 \
+            --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:7880; then exit 0; fi
+            sleep 1
+          done
+          docker logs livekit
+          exit 1
       - run: uv run pytest -q
+      - name: LiveKit logs
+        if: failure()
+        run: docker logs livekit
 
   secrets:
     runs-on: ubuntu-latest
