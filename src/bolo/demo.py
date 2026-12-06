@@ -1,4 +1,4 @@
-"""Local browser voice demo: Groq Whisper + Groq LLM + macOS say."""
+"""Local browser voice demo: Groq Whisper + Groq LLM + Sarvam (or macOS say)."""
 
 import argparse
 import asyncio
@@ -25,6 +25,7 @@ from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.livekit_io import LiveKitAudioOut, caller_frames
 from bolo.pipeline.mac_tts import MacSayTts
 from bolo.pipeline.orchestrator import Conversation
+from bolo.pipeline.sarvam_tts import DEFAULT_SPEAKER, SarvamTts
 from bolo.pipeline.stages import Tts
 from bolo.pipeline.vad import SileroVad
 from bolo.pipeline.warmup import warm_up
@@ -125,6 +126,8 @@ async def demo_room(
     name: str,
     *,
     voice: str = "Rishi",
+    tts_provider: str | None = None,
+    speaker: str = DEFAULT_SPEAKER,
     phone: str = "9999999999",
     shop_name: str = "Bolo Kirana",
 ) -> AsyncIterator[rtc.Room]:
@@ -134,7 +137,10 @@ async def demo_room(
     url, token = room_token(settings, name, "agent-" + secrets.token_hex(8))
     room = rtc.Room()
     llm = GroqProvider.from_key(settings.groq_api_key.get_secret_value(), settings.groq_model)
-    tts = MacSayTts(voice)
+    tts_provider = tts_provider or ("sarvam" if settings.sarvam_api_key else "say")
+    tts: SarvamTts | MacSayTts = (
+        SarvamTts(settings, speaker) if tts_provider == "sarvam" else MacSayTts(voice)
+    )
     calls: dict[str, asyncio.Task[None]] = {}
     fillers: FillerCache | None = None
 
@@ -177,14 +183,26 @@ async def demo_room(
         await asyncio.gather(*pending, return_exceptions=True)
         await room.disconnect()
         await llm.aclose()
+        if isinstance(tts, SarvamTts):
+            await tts.aclose()
 
 
-async def _run(name: str, voice: str, phone: str, shop_name: str) -> None:
+async def _run(
+    name: str, voice: str, phone: str, shop_name: str, tts: str | None, speaker: str
+) -> None:
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stopped.set)
-    async with demo_room(Settings(), name, voice=voice, phone=phone, shop_name=shop_name) as room:
+    async with demo_room(
+        Settings(),
+        name,
+        voice=voice,
+        phone=phone,
+        shop_name=shop_name,
+        tts_provider=tts,
+        speaker=speaker,
+    ) as room:
         room.on("disconnected", lambda *_: stopped.set())
         await stopped.wait()
 
@@ -193,9 +211,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--room", default="demo")
     parser.add_argument("--voice", default="Rishi", help="installed macOS say voice (e.g. Lekha)")
+    parser.add_argument("--tts", choices=("sarvam", "say"), help="default: sarvam when key is set")
+    parser.add_argument("--speaker", default=DEFAULT_SPEAKER, help="Sarvam Bulbul v4 persona")
     parser.add_argument("--phone", default="9999999999", help="demo customer phone for orders")
     parser.add_argument("--shop-name", default="Bolo Kirana")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s")
     logging.getLogger("livekit").setLevel(logging.ERROR)
-    asyncio.run(_run(args.room, args.voice, args.phone, args.shop_name))
+    asyncio.run(_run(args.room, args.voice, args.phone, args.shop_name, args.tts, args.speaker))

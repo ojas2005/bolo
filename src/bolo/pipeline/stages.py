@@ -5,7 +5,7 @@ Audio is 16 kHz mono 16-bit PCM in 20 ms frames (640 bytes) on the way in; TTS c
 are whatever the provider streams, in the format the audio output expects.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -43,8 +43,8 @@ class SttStream(Protocol):
 
 
 class Tts(Protocol):
-    def synthesize(self, text: str) -> AsyncIterator[bytes]:
-        """Audio chunks for one phrase, streamed as they are generated."""
+    def synthesize(self, text: str) -> AsyncGenerator[bytes]:
+        """Audio chunks for one phrase. Close the generator on early exit."""
         ...
 
 

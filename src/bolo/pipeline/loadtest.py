@@ -70,7 +70,7 @@ class ModelledTts:
     def __init__(self, first_audio: float) -> None:
         self.first_audio = first_audio
 
-    async def synthesize(self, text: str) -> AsyncIterator[bytes]:
+    async def synthesize(self, text: str) -> AsyncGenerator[bytes]:
         await asyncio.sleep(self.first_audio)
         # 560 ms per phrase, generated faster than playout. More than AUDIO_QUEUE's
         # 25 chunks forces the real bounded queue to backpressure this producer.

@@ -2,7 +2,7 @@
 
 import asyncio
 import wave
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,7 +14,7 @@ class MacSayTts:
     def __init__(self, voice: str = "Rishi") -> None:
         self.voice = voice
 
-    async def synthesize(self, text: str) -> AsyncIterator[bytes]:
+    async def synthesize(self, text: str) -> AsyncGenerator[bytes]:
         with TemporaryDirectory(prefix="bolo-say-") as directory:
             path = Path(directory) / "speech.wav"
             process = await asyncio.create_subprocess_exec(
