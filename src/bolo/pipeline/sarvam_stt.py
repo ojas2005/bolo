@@ -15,7 +15,9 @@ from bolo.pipeline.vad import SileroVad
 
 URL = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
 MODES = ("transcribe", "codemix", "translit")
-DEFAULT_MODE = "transcribe"  # Selected against the live evaluation below before release.
+# translit: on 17 real recordings, WER 3.4% vs codemix 54% and transcribe 84.5% (both write
+# Devanagari) for ~15 ms more (end-to-final p50 412 vs 397 ms). Partials stay Devanagari.
+DEFAULT_MODE = "translit"
 
 
 @dataclass
