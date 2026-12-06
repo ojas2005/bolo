@@ -18,9 +18,21 @@ from eval.stt_eval import percentiles, product_matches, set_folder, word_errors 
 from eval.testset.common import read_manifest, utterances  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
-RUNS = [("Groq Whisper", ""), *((f"Sarvam {m}", f"_sarvam_{m}") for m in
-        ("transcribe", "codemix", "translit")),
-        ("Sarvam translit + keyterms", "_sarvam_translit_keyterms")]  # fmt: skip
+RUNS = [("Groq Whisper", "")] + [
+    (f"Sarvam {mode}" + label, f"_sarvam_{mode}" + suffix)
+    for label, suffix in (("", ""), (" + keyterms", "_keyterms"))
+    for mode in ("transcribe", "codemix", "translit")
+]
+RUNS = [
+    (label + extra_label, suffix + extra_suffix)
+    for label, suffix in RUNS
+    for extra_label, extra_suffix in (
+        ("", ""),
+        (" + phone", "_phone"),
+        (" + denoise", "_denoise"),
+        (" + phone + denoise", "_phone_denoise"),
+    )
+]
 
 
 def score(clips: list[dict[str, object]], condition: str) -> dict[str, float | None]:
