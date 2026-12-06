@@ -44,6 +44,8 @@ uv run python eval/stt_report.py --set synthetic --set team/ojas
 | Sarvam codemix | noisy | 50 | 51.1% | 61.1% | 413 / 460 ms | 0 |
 | Sarvam translit | quiet | 50 | 7.0% | 79.6% | 436 / 477 ms | 0 |
 | Sarvam translit | noisy | 50 | 8.9% | 81.5% | 409 / 452 ms | 0 |
+| Sarvam translit + keyterms | quiet | 50 | 5.9% | 88.9% | 437 / 469 ms | 0 |
+| Sarvam translit + keyterms | noisy | 50 | 8.6% | 87.0% | 409 / 442 ms | 0 |
 
 ### team/ojas
 
@@ -53,6 +55,7 @@ uv run python eval/stt_report.py --set synthetic --set team/ojas
 | Sarvam transcribe | quiet | 17 | 84.5% | 0.0% | 397 / 547 ms | 0 |
 | Sarvam codemix | quiet | 17 | 54.0% | 47.6% | 400 / 436 ms | 0 |
 | Sarvam translit | quiet | 17 | 3.4% | 81.0% | 412 / 472 ms | 0 |
+| Sarvam translit + keyterms | quiet | 17 | 1.7% | 90.5% | 397 / 498 ms | 0 |
 
 ## Reading the results
 
@@ -67,3 +70,20 @@ uv run python eval/stt_report.py --set synthetic --set team/ojas
 - **Limits:** one real speaker, quiet only; noisy real recordings and more voices
   are still to come (BL-05). Synthetic voices are robotic, so absolute WERs there
   are pessimistic; the ranking held on the real voice.
+
+## Catalog keyterms (BL-26)
+
+`SarvamStt` sends up to 50 catalog brand spellings as Saaras `keyterms`
+(`catalog_keyterms()`: most-stocked brands first, longer names first on ties, the
+name callers say such as "Parle-G"). The demo fetches them from the shop API per
+call. Rows "Sarvam translit + keyterms" above:
+
+- **Product names improve over BL-06:** 79.6% → 88.9% (synthetic quiet), 81.5% →
+  87.0% (noisy), 81.0% → 90.5% (real voice). "Aashirwad"/"ashwad" become the catalog's
+  "Aashirvaad", "M D H" becomes "MDH". WER also drops (real voice 3.4% → 1.7%);
+  latency is unchanged.
+- **Risk: wrong-brand insertions.** On 4 of 100 synthetic clips a keyterm appeared that
+  the caller did not say: "Pillsbury" → "Thums Up", "Good Day" → "Good Knight", and
+  two brands inserted into non-order lines ("MDH ke ..." in an address, "Aashirvaad
+  ka delivery ..." in a complaint). None on the 17 real clips. The read-back before
+  every order is the guard; watch this on real calls (BL-34).
