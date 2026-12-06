@@ -14,6 +14,7 @@ import numpy as np
 from groq import AsyncGroq
 
 from bolo.config import Settings
+from bolo.pipeline.denoise import Denoiser
 from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.sarvam_stt import DEFAULT_MODE, MODES, SarvamStt, catalog_keyterms
 from bolo.pipeline.stages import SttStream, VadEvent
@@ -33,6 +34,7 @@ from eval.testset.common import (  # noqa: E402
     speaker_name,
     utterances,
 )
+from eval.testset.phone import phone_path  # noqa: E402
 
 CATALOG = Path(__file__).resolve().parents[1] / "src" / "bolo" / "shop" / "catalog.json"
 
@@ -116,9 +118,16 @@ async def transcribe(
     settings: Settings | None = None,
     mode: str = DEFAULT_MODE,
     keyterms: list[str] | None = None,
+    phone: bool = False,
+    denoise: bool = False,
 ) -> tuple[str, float, str]:
     audio = read_audio(path)
-    pcm = (audio * 32768).astype("<i2").tobytes()
+    if phone:
+        processed = phone_path(audio.astype(np.float32))
+        pcm = np.clip(processed * 32768, -32768, 32767).astype("<i2").tobytes()
+    else:
+        pcm = (audio * 32768).astype("<i2").tobytes()
+    denoiser = Denoiser() if denoise else None
     # Each provider segments with its own VAD: Whisper waits 400 ms of silence, Sarvam's
     # manual endpointing uses the pipeline's 100 ms. TimedVad is that segmenter.
     stt: SttStream
@@ -147,7 +156,7 @@ async def transcribe(
             await asyncio.sleep(max(0.0, start + index * 0.02 - loop.time()))
             if collector.done():
                 await collector  # surface provider errors immediately
-            await stt.send(frame)
+            await stt.send(denoiser.process(frame) if denoiser else frame)
         if vad.speaking or vad.last_end is None:
             raise ValueError("VAD did not end speech naturally; clip was not force-flushed")
         await stt.close()
@@ -185,6 +194,8 @@ class Result:
     latency_ms: float | None
     endpoint_source: str | None
     error: str | None
+    phone: bool = False
+    denoise: bool = False
 
 
 def percentiles(values: list[float]) -> dict[str, float | None]:
@@ -257,6 +268,8 @@ async def main(args: argparse.Namespace) -> int:
     results: list[Result] = []
     suffix = f"_sarvam_{args.mode}" if args.provider == "sarvam" else ""
     suffix += "_keyterms" if args.keyterms else ""
+    suffix += "_phone" if args.phone else ""
+    suffix += "_denoise" if args.denoise else ""
     if args.keyterms and args.provider != "sarvam":
         raise ValueError("--keyterms needs --provider sarvam")
     # The shop is seeded from this file, so these are the terms a live call would send.
@@ -273,6 +286,8 @@ async def main(args: argparse.Namespace) -> int:
                     "provider": args.provider,
                     "model": "saaras:v4" if args.provider == "sarvam" else "whisper-large-v3-turbo",
                     "mode": args.mode if args.provider == "sarvam" else None,
+                    "phone": args.phone,
+                    "denoise": args.denoise,
                     "complete": len(results) == len(clips),
                     "planned_clips": len(clips),
                     "notes": "Romanised reference; Devanagari output counts as errors. "
@@ -311,6 +326,8 @@ async def main(args: argparse.Namespace) -> int:
                     settings=settings if args.provider == "sarvam" else None,
                     mode=args.mode,
                     keyterms=keyterms,
+                    phone=args.phone,
+                    denoise=args.denoise,
                 )
             except Exception as exc:
                 # Never persist provider exception bodies, headers or credentials.
@@ -333,6 +350,8 @@ async def main(args: argparse.Namespace) -> int:
                 latency_ms=latency,
                 endpoint_source=endpoint_source,
                 error=error,
+                phone=args.phone,
+                denoise=args.denoise,
             )
             results.append(row)
             save()
@@ -347,13 +366,22 @@ async def main(args: argparse.Namespace) -> int:
     return int(any(row.error for row in results))
 
 
-if __name__ == "__main__":
+def argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--provider", choices=("groq", "sarvam"), default="groq")
     parser.add_argument("--mode", choices=MODES, default=DEFAULT_MODE)
     parser.add_argument("--keyterms", action="store_true", help="Sarvam: catalog brand keyterms")
+    parser.add_argument("--phone", action="store_true", help="simulate an 8 kHz G.711 mu-law trunk")
+    parser.add_argument(
+        "--denoise", action="store_true", help="suppress noise before sending audio"
+    )
     parser.add_argument("--set", default="synthetic")
     parser.add_argument("--limit", type=int)
+    return parser
+
+
+if __name__ == "__main__":
+    parser = argument_parser()
     try:
         raise SystemExit(asyncio.run(main(parser.parse_args())))
     except (ValueError, FileNotFoundError) as exc:
