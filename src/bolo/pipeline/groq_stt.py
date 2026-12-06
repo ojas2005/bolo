@@ -11,7 +11,12 @@ from groq import AsyncGroq
 from bolo.pipeline.stages import Transcript, Vad
 from bolo.pipeline.vad import SileroVad
 
-PROMPT = "Romanised Hinglish kirana order: do packet Amul Taaza, ek kilo atta, bas itna hi."
+# Whisper spells unseen words phonetically ("chahiye" came out "chaayye", which the model
+# took for chai), so list the words every order uses.
+PROMPT = (
+    "Romanised Hinglish kirana order: do packet Amul Taaza doodh chahiye, ek kilo Aashirvaad"
+    " atta, aur kuch nahi, bas itna hi, haan ji sahi hai, pickup karunga, cash dunga."
+)
 
 
 class GroqWhisperStt:
