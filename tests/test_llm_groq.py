@@ -155,6 +155,15 @@ async def test_runaway_tool_loop_stops() -> None:
             pass
 
 
+async def test_a_dense_first_turn_one_call_per_round_is_not_a_loop() -> None:
+    # BL-28 TS-24: three items plus delivery and payment, one tool call per round.
+    round_ = _sse(
+        _chunk({"tool_calls": [_call(0, "a", "search_catalog", "{}")]}), _chunk({}, "tool_calls")
+    )
+    p = _provider([round_] * 8 + [_text("Theek hai.")], [])
+    assert "".join([t async for t in p.stream("s", HISTORY, Tools())]) == "Theek hai."
+
+
 def test_from_key_uses_voice_friendly_limits() -> None:
     p = GroqProvider.from_key("test", "m")
     assert p._client.timeout == 10.0 and p._client.max_retries == 1
