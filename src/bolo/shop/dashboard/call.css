@@ -1,0 +1,18 @@
+main.call { max-width: 560px; padding-top: 40px; }
+.call h2 { font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.call-hint { margin: 8px 0 28px; color: var(--ink-2); font-size: 14px; }
+.call-controls { display: flex; gap: 8px; }
+.call-controls input { min-width: 0; }
+.call-controls button { min-width: 88px; }
+.call-meta { margin-top: 8px; color: var(--ink-3); font-size: 13px; }
+.call-audio { margin: 28px 0 20px; padding: 16px; border-radius: 10px; background: var(--slip); box-shadow: var(--lift); }
+.call-state { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 24px; font-size: 14px; }
+.call-state strong { font-weight: 500; }
+.call #state[data-attention="true"], .call .notice { color: var(--haldi); }
+.mic-level { height: 8px; overflow: hidden; background: var(--rule); border-radius: 6px; }
+.mic-level span { display: block; height: 100%; background: var(--ink-2); transform: scaleX(0); transform-origin: left; }
+#enable-audio { margin-top: 12px; }
+@media (max-width: 639px) {
+  main.call { padding-top: 24px; }
+  .call-controls { flex-direction: column; }
+}
