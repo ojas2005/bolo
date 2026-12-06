@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator, Sequence
 from typing import Any, cast
 
 import httpx
-from groq import AsyncGroq, BadRequestError, DefaultAsyncHttpxClient, omit
+from groq import APIError, AsyncGroq, DefaultAsyncHttpxClient, omit
 
 from bolo.llm.base import (
     KEEPALIVE_S,
@@ -72,9 +72,10 @@ class GroqProvider:
                                 c["name"] += tc.function.name or ""
                                 c["args"] += tc.function.arguments or ""
                         finish = choice.finish_reason or finish
-            except BadRequestError as e:
-                # Groq validates tool calls server-side and rejects malformed ones with a 400.
-                # Retry a bounded number of times, but never after this round already spoke.
+            except APIError as e:
+                # Groq rejects a malformed tool call up front (a 400) or mid-stream (an SSE error
+                # event, "Parsing failed"). Retry a bounded number of times, but never after this
+                # round already spoke; any other error (rate limits included) is raised.
                 format_errors += 1
                 if text or format_errors > MAX_TOOL_FORMAT_RETRIES or not _tool_failed(e):
                     raise
@@ -123,7 +124,9 @@ def _function(d: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _tool_failed(e: BadRequestError) -> bool:
+def _tool_failed(e: APIError) -> bool:
     body = e.body if isinstance(e.body, dict) else {}
-    err = body.get("error", body)
-    return isinstance(err, dict) and err.get("code") == "tool_use_failed"
+    err = body.get("error", body)  # a 400 wraps the error; a stream error event is the error
+    return isinstance(err, dict) and (
+        err.get("code") == "tool_use_failed" or "failed_generation" in err
+    )
