@@ -8,6 +8,7 @@ from bolo.dialogue.order import CallState, OrderDraft, OrderSession, Product
 from bolo.dialogue.tools import OrderTools
 
 TAAZA = Product(1, "Amul Taaza Milk", "500 ml", 2700)
+ATTA_1 = Product(11, "Aashirvaad Atta", "1 kg", 6200)
 ATTA_5 = Product(12, "Aashirvaad Atta", "5 kg", 30000)
 
 
@@ -31,7 +32,7 @@ class FakeShop:
         return {"query": query, "quantity": None, "results": [hit]}
 
     async def product(self, product_id: int) -> Product | None:
-        return {1: TAAZA, 12: ATTA_5}.get(product_id)
+        return {1: TAAZA, 11: ATTA_1, 12: ATTA_5}.get(product_id)
 
     async def place(self, draft: OrderDraft) -> int:
         self.placed.append(draft)
@@ -75,6 +76,15 @@ async def test_sample_call_through_tools() -> None:
     done, err = await call(t, "confirm_order")
     assert not err and done == {"order_id": 1042, "total_rupees": 354}
     assert shop.placed[0].lines == ((1, 2), (12, 1))
+
+
+async def test_update_item_swaps_to_another_size() -> None:
+    t = OrderTools(OrderSession("+919876543210"), FakeShop())
+    await t.run("add_item", {"product_id": 11, "qty": 1})
+    out, error = await t.run("update_item", {"product_id": 11, "qty": 1, "new_product_id": 12})
+    assert not error and json.loads(out)["lines"][0]["size"] == "5 kg"
+    out, error = await t.run("update_item", {"product_id": 12, "qty": 1, "new_product_id": 999})
+    assert error and json.loads(out)["error"] == "unknown_product"
 
 
 async def test_rule_breaks_come_back_as_errors_with_hints() -> None:

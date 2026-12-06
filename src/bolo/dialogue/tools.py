@@ -120,7 +120,10 @@ class AddItem(_In):
 
 class UpdateItem(_In):
     product_id: int
-    qty: int = Field(ge=1, le=100)
+    qty: int = Field(ge=1, le=100, description="Number of packs")
+    new_product_id: int | None = Field(
+        default=None, description="Another size of the same item, to swap this line to"
+    )
 
 
 class RemoveItem(_In):
@@ -148,7 +151,11 @@ _TOOLS: dict[str, tuple[str, type[_In]]] = {
         SearchCatalog,
     ),
     "add_item": ("Add a product that is not yet in the cart.", AddItem),
-    "update_item": ("Change the quantity of a product already in the cart.", UpdateItem),
+    "update_item": (
+        "Change the quantity of a cart line, or swap it to another size with new_product_id: "
+        "'atta 5 kilo kar do, ek bag' is the 5 kg pack with qty 1, not 5 of the 1 kg pack.",
+        UpdateItem,
+    ),
     "remove_item": ("Remove a product from the cart.", RemoveItem),
     "get_cart": ("Current cart lines with ids, quantities and the total in rupees.", _In),
     "start_read_back": (
@@ -236,7 +243,10 @@ class OrderTools:
         return self._cart()
 
     async def _update_item(self, a: UpdateItem) -> dict[str, Any]:
-        self.session.update_item(a.product_id, a.qty)
+        swap = None
+        if a.new_product_id is not None and not (swap := await self.shop.product(a.new_product_id)):
+            raise ToolError("unknown_product", "No such product in stock; search again.")
+        self.session.update_item(a.product_id, a.qty, swap)
         return self._cart()
 
     async def _remove_item(self, a: RemoveItem) -> dict[str, Any]:
