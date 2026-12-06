@@ -197,3 +197,27 @@ async def test_the_address_is_saved_without_the_callers_framing(said: str, saved
     assert not error, out
     assert s.fulfilment and s.fulfilment.address == saved
     assert json.loads(out)["fulfilment"]["address"] == saved
+
+
+async def test_catalog_hint_lists_matches_only_while_taking_items() -> None:
+    s = OrderSession("+919876543210")
+    t = OrderTools(s, FakeShop())
+    hint = await t.catalog_hint("do packet amul taaza")
+    assert hint == (
+        "[catalog matches: 1 Amul Taaza Milk 500 ml 27 rupaye. "
+        "add_item with an id that fits, else search]"
+    )
+    assert await t.catalog_hint("   ") == ""
+    await t.run("add_item", {"product_id": 1, "qty": 2})
+    await t.run("start_read_back", {})
+    assert await t.catalog_hint("haan sahi hai") == "", "no catalog noise during read-back"
+    assert (
+        await OrderTools(OrderSession("+919876543210"), FakeShop(down=True)).catalog_hint("atta")
+        == ""
+    ), "a shop outage never fails the turn"
+
+
+def test_catalog_hints_are_off_unless_configured() -> None:
+    from bolo.config import Settings
+
+    assert Settings(_env_file=None).catalog_hints is False  # type: ignore[call-arg]

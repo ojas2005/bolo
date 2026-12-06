@@ -9,7 +9,14 @@ from typing import Any, Literal, Protocol
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from bolo.dialogue.order import Fulfilment, OrderDraft, OrderSession, Product, ToolError
+from bolo.dialogue.order import (
+    CallState,
+    Fulfilment,
+    OrderDraft,
+    OrderSession,
+    Product,
+    ToolError,
+)
 from bolo.llm.base import ChatTurn
 
 
@@ -300,6 +307,25 @@ class OrderTools:
     async def _transfer_to_shopkeeper(self, a: Transfer) -> dict[str, Any]:
         self.session.transfer(a.reason)
         return {"state": self.session.state}
+
+    async def catalog_hint(self, text: str) -> str:
+        """Shop matches for the caller's words, put beside the state note so the model can
+        add_item without a search round of its own: one Groq round trip (~0.3-0.6 s) less
+        on ordering turns. Only while items are being taken; never fails the turn."""
+        if self.session.state not in (CallState.GREETING, CallState.TAKING_ITEMS):
+            return ""
+        try:
+            hits = (await self.shop.search(text[:200]))["results"] if text.strip() else []
+        except (httpx.HTTPError, KeyError):
+            return ""
+        items = "; ".join(
+            f"{h['id']} {h['name']} {h['size']} {_rupees(h['price_paise'])} rupaye" for h in hits
+        )
+        return (
+            f"[catalog matches: {items}. add_item with an id that fits, else search]"
+            if hits
+            else ""
+        )
 
     def state_note(self) -> str:
         """One line put before each caller message so the model keeps the cart between turns
