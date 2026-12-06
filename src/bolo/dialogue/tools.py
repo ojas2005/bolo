@@ -38,6 +38,13 @@ class HttpShopClient:
         body: dict[str, Any] = r.json()
         return body
 
+    async def products(self) -> list[dict[str, Any]]:
+        """The whole catalog, e.g. for STT keyterms."""
+        r = await self._http.get("/products")
+        r.raise_for_status()
+        body: list[dict[str, Any]] = r.json()
+        return body
+
     async def product(self, product_id: int) -> Product | None:
         r = await self._http.get(f"/products/{product_id}")
         if r.status_code == 404:
