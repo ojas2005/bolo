@@ -64,6 +64,7 @@ async def run_call(
     llm: LlmProvider, shop: ShopClient, lines: list[str], result: CallResult | None = None
 ) -> CallResult:
     result = result or CallResult()
+    hints = Settings().catalog_hints
     session = result.session
     tools = RecordedTools(result, shop)
     history: list[ChatTurn] = [
@@ -74,7 +75,9 @@ async def run_call(
 
     async def say(line: str) -> str:
         session.caller_turn()
-        history.append({"role": "user", "content": f"{tools.state_note()}\n{line}"})
+        hint = await tools.catalog_hint(line) if hints else ""
+        note = "\n".join(part for part in (tools.state_note(), hint, line) if part)
+        history.append({"role": "user", "content": note})
         result.transcript.append({"role": "user", "content": line})
         reply: ChatTurn = {"role": "assistant", "content": ""}
         result.transcript.append(reply)

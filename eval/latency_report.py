@@ -23,6 +23,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bolo.config import Settings  # noqa: E402
+from bolo.demo import OrderLlm  # noqa: E402
 from bolo.dialogue.order import OrderSession  # noqa: E402
 from bolo.dialogue.prompt import system_prompt  # noqa: E402
 from bolo.dialogue.tools import OrderTools  # noqa: E402
@@ -60,7 +61,9 @@ async def main(args: argparse.Namespace) -> None:
     settings = Settings()
     folder = set_folder(args.set)
     clips = [c for c in read_manifest(folder) if c["condition"] == "quiet"][: args.limit]
-    effort = settings.groq_reasoning_effort or "default"
+    effort = (settings.groq_reasoning_effort or "default") + (
+        "_hints" if settings.catalog_hints else ""
+    )
     name = f"latency_{args.set.replace('/', '_')}_{settings.groq_model.split('/')[-1]}_{effort}"
     output = Path(__file__).parent / "results" / f"{name}.json"
     rows: list[dict[str, object]] = []
@@ -76,15 +79,16 @@ async def main(args: argparse.Namespace) -> None:
                     await asyncio.sleep(args.gap)
                 sink = MemorySink()
                 session = OrderSession(phone="9999999999", call_id=f"latency-{n}")
+                tools = OrderTools(session, shop)
                 convo = Conversation(
                     call_id=f"latency-{n}",
                     system=system_prompt("Bolo Kirana"),
-                    llm=llm,
+                    llm=OrderLlm(llm, tools, hints=settings.catalog_hints),  # as the demo
                     vad=SileroVad(),
                     stt=SarvamStt(settings, keyterms=keyterms),
                     tts=tts,
                     audio_out=RealtimeAudioOut(),
-                    tools=OrderTools(session, shop),
+                    tools=tools,
                     notice=None,
                     on_caller_turn=session.caller_turn,
                     sink=sink,

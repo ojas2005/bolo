@@ -35,11 +35,11 @@ from bolo.pipeline.warmup import warm_up
 log = logging.getLogger(__name__)
 
 
-class _OrderLlm:
+class OrderLlm:
     """Give the provider fresh cart state without putting it in the spoken history."""
 
-    def __init__(self, llm: LlmProvider, tools: OrderTools) -> None:
-        self.llm, self.tools = llm, tools
+    def __init__(self, llm: LlmProvider, tools: OrderTools, *, hints: bool = False) -> None:
+        self.llm, self.tools, self.hints = llm, tools, hints
 
     async def warm(self) -> None:
         await self.llm.warm()
@@ -49,9 +49,10 @@ class _OrderLlm:
     ) -> AsyncGenerator[str]:
         messages = list(history)
         if messages and messages[-1]["role"] == "user":
-            messages[-1] = ChatTurn(
-                role="user", content=self.tools.state_note() + "\n" + messages[-1]["content"]
-            )
+            line = messages[-1]["content"]
+            hint = await self.tools.catalog_hint(line) if self.hints else ""
+            note = "\n".join(part for part in (self.tools.state_note(), hint, line) if part)
+            messages[-1] = ChatTurn(role="user", content=note)
         spoken = False
         async with aclosing(self.llm.stream(system, messages, tools)) as tokens:
             async for token in tokens:
@@ -101,7 +102,7 @@ async def _call(
             conversation = Conversation(
                 call_id=call_id,
                 system=system_prompt(shop_name),
-                llm=_OrderLlm(llm, tools),
+                llm=OrderLlm(llm, tools, hints=settings.catalog_hints),
                 vad=SileroVad(),
                 stt=(
                     SarvamStt(settings, mode=stt_mode, keyterms=keyterms)

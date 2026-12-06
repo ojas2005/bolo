@@ -21,4 +21,5 @@ class Settings(BaseSettings):
     groq_reasoning_effort: Literal["low", "medium", "high"] | None = None
     database_url: str = "postgresql://localhost/bolo"
     shop_url: str = "http://127.0.0.1:8000"
+    catalog_hints: bool = False  # BL-20: catalog matches beside each caller turn
     shop_api_token: SecretStr | None = None
