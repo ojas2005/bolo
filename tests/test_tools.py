@@ -28,7 +28,8 @@ class FakeShop:
     async def search(self, query: str) -> dict[str, Any]:
         if self.down:
             raise httpx.ConnectError("down")
-        hit = {"id": 1, "name": "Amul Taaza Milk", "size": "500 ml", "price_paise": 2700}
+        hit = {"id": 1, "name": "Amul Taaza Milk", "size": "500 ml", "price_paise": 2700,
+               "score": 0.2 if "theek" in query.lower() else 0.9}  # fmt: skip
         return {"query": query, "quantity": None, "results": [hit]}
 
     async def product(self, product_id: int) -> Product | None:
@@ -208,6 +209,9 @@ async def test_catalog_hint_lists_matches_only_while_taking_items() -> None:
         "add_item with an id that fits, else search]"
     )
     assert await t.catalog_hint("   ") == ""
+    assert await t.catalog_hint("Theek hai, ek pack de do") == "", "no product named: no hint"
+    assert await t.catalog_hint("do packet doodh aur ek Tata namak") == "", "several items"
+    assert await t.catalog_hint("दो पैकेट दूध और नमक") == ""
 
     class Heard(FakeShop):
         async def search(self, query: str) -> dict[str, Any]:

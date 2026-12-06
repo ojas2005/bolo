@@ -203,6 +203,10 @@ def _rupees(paise: int) -> float | int:
     return paise // 100 if paise % 100 == 0 else paise / 100
 
 
+HINT_MIN_SCORE = 0.4
+_SEVERAL_ITEMS = re.compile(r"\b(?:aur|and)\b|[,&]|\bऔर\b", re.IGNORECASE)
+
+
 class OrderTools:
     """ToolRunner for one call."""
 
@@ -314,12 +318,20 @@ class OrderTools:
         on ordering turns. Only while items are being taken; never fails the turn."""
         if self.session.state not in (CallState.GREETING, CallState.TAKING_ITEMS):
             return ""
+        if _SEVERAL_ITEMS.search(text):
+            # One search over "doodh aur Tata namak" is dominated by the milk: Tata Salt fell
+            # out of the top 5 and the model took Tata Rock Salt from the hint. Item by item,
+            # its own searches get both right.
+            return ""
         try:
             found = await self.shop.search(text[:200]) if text.strip() else {"results": []}
             hits, quantity = found["results"], found.get("quantity")
         except (httpx.HTTPError, KeyError):
             return ""
-        if not hits:
+        # Only a confident match: "Theek hai, ek pack de do" names no product, and its best
+        # hit (rice, 0.23) once replaced the butter discussed a turn earlier. Real mentions
+        # score 0.46+, filler lines 0.33 or less; below the bar the model searches itself.
+        if not hits or hits[0].get("score", 0) < HINT_MIN_SCORE:
             return ""
         items = "; ".join(
             f"{h['id']} {h['name']} {h['size']} {_rupees(h['price_paise'])} rupaye" for h in hits

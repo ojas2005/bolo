@@ -77,3 +77,20 @@ One accuracy warning: on "Amul butter sau gram ka ek packet" the hinted run adde
 hint now carries the heard quantity ("heard 100 g"). Hints stay **off** until
 `eval/task_success.py` shows order accuracy holds; then they are the largest single
 win found so far (about −0.6 s p50).
+
+### Task-success check (2026-12-06, gpt-oss-120b)
+
+`eval/task_success.py` with hints on, into its own results file (the BL-28 baseline is
+30/30 without hints), stopped at Groq's daily cap during TS-18: **15/17 (88.2%)**, below
+the 90% bar. Both failures came from the hints:
+
+- **TS-10:** "Theek hai, ek pack de do. Bas." names no product; the hint's best match
+  (rice, score 0.23) replaced the butter discussed the turn before.
+- **TS-15:** "doodh aur Tata regular namak" in one search: Tata Salt fell out of the top
+  5 and the model took Tata Rock Salt from the hint instead of searching.
+
+Guards since then: a hint only when the top match scores at least 0.4 (real product
+mentions 0.46+, filler lines 0.33 or less), none when the line names several items, and
+the search parser drops STT punctuation ("kar do. Bas.") so fillers match. Hints stay
+**off**; re-run TS-10, TS-15 and TS-18 to TS-30 with hints when the quota resets. The
+guards also narrow the speed-up to single-item turns, so re-measure it then.
