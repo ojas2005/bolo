@@ -156,3 +156,20 @@ def test_wer_ignores_spelling_choices_but_not_recognition_errors() -> None:
     assert stt_eval.wer("dhai sau gram", "250g") == 0
     assert stt_eval.wer(ref, "do packet Amul Gold 500 ml wale dena") == 1 / 8  # wrong brand
     assert stt_eval.wer("chhe wale", "छह wale") == 1 / 2  # Hindi script stays an error
+
+
+def test_the_bakeoff_report_rescores_saved_transcripts() -> None:
+    from eval.stt_report import score
+
+    # Saved before the WER folding: stored errors are stale, the transcript is not.
+    clips = [
+        {"condition": "quiet", "utterance_id": "U01", "error": None, "latency_ms": 400.0,
+         "reference": "do packet Amul Taaza paanch sau ml wale dena", "word_errors": 3,
+         "transcript": "do packet Amul Taza 500 ml wale dena"},
+        {"condition": "noisy", "utterance_id": "U01", "error": "timeout", "latency_ms": None,
+         "reference": "do packet Amul Taaza paanch sau ml wale dena", "transcript": ""},
+    ]  # fmt: skip
+    quiet = score(clips, "quiet")  # type: ignore[arg-type]
+    assert quiet["wer"] == 0 and quiet["products"] == 1 and quiet["p50"] == 400
+    noisy = score(clips, "noisy")  # type: ignore[arg-type]
+    assert noisy["wer"] == 1 and noisy["failures"] == 1 and noisy["p50"] is None
