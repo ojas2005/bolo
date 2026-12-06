@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
+import pytest
 
 from bolo import demo
 from bolo.config import Settings
@@ -69,7 +70,8 @@ class Llm:
         yield "Theek hai. Aur kuch?"
 
 
-async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog):
+@pytest.mark.parametrize("denoise", [False, True])
+async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise):
     requests = []
 
     def handler(request):
@@ -90,14 +92,27 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog):
     monkeypatch.setattr(demo, "GroqWhisperStt", Stt)
     monkeypatch.setattr(demo, "SileroVad", Vad)
     monkeypatch.setattr(demo, "LiveKitAudioOut", Output)
+    processed = []
+
+    class Denoiser:
+        def __init__(self):
+            assert denoise
+
+        def process(self, frame):
+            processed.append(frame)
+            return frame.removeprefix(b"noisy-")
+
+    monkeypatch.setattr(demo, "Denoiser", Denoiser)
 
     async def frames(room, identity):
         assert identity == "caller"
-        yield b"start"
-        yield b"end"
+        yield b"noisy-start" if denoise else b"start"
+        yield b"noisy-end" if denoise else b"end"
 
     monkeypatch.setattr(demo, "caller_frames", frames)
-    settings = Settings(_env_file=None, groq_api_key="test", shop_api_token="shop-token")
+    settings = Settings(
+        _env_file=None, groq_api_key="test", shop_api_token="shop-token", noise_suppression=denoise
+    )
     with caplog.at_level("INFO"):
         await demo._call(
             settings, object(), "caller", Llm(), Tts(), None, "9999999999", "Bolo Kirana"
@@ -115,6 +130,7 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog):
         {"role": "assistant", "content": "Theek hai. Aur kuch?"},
     ]
     assert "caller: do packet" in caplog.text and "agent: Theek hai" in caplog.text
+    assert processed == ([b"noisy-start", b"noisy-end"] if denoise else [])
 
 
 async def test_room_cancels_departed_caller_and_serves_next(monkeypatch):

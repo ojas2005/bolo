@@ -21,6 +21,7 @@ from bolo.livekit import room_token
 from bolo.llm.base import ChatTurn, LlmProvider, ToolRunner
 from bolo.llm.groq import GroqProvider
 from bolo.observability.sink import HttpTraceSink
+from bolo.pipeline.denoise import Denoiser
 from bolo.pipeline.fillers import FillerCache
 from bolo.pipeline.groq_stt import GroqWhisperStt
 from bolo.pipeline.livekit_io import LiveKitAudioOut, caller_frames
@@ -33,6 +34,12 @@ from bolo.pipeline.vad import SileroVad
 from bolo.pipeline.warmup import warm_up
 
 log = logging.getLogger(__name__)
+
+
+async def _denoised_frames(frames: AsyncIterator[bytes]) -> AsyncGenerator[bytes]:
+    denoiser = Denoiser()
+    async for frame in frames:
+        yield denoiser.process(frame)
 
 
 class OrderLlm:
@@ -118,7 +125,11 @@ async def _call(
                 fillers=fillers,
             )
             async with aclosing(caller_frames(room, identity)) as frames:
-                await conversation.run(frames)
+                if settings.noise_suppression:
+                    async with aclosing(_denoised_frames(frames)) as cleaned:
+                        await conversation.run(cleaned)
+                else:
+                    await conversation.run(frames)
     finally:
         try:
             if conversation:

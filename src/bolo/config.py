@@ -22,4 +22,5 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://localhost/bolo"
     shop_url: str = "http://127.0.0.1:8000"
     catalog_hints: bool = False  # BL-20: catalog matches beside each caller turn
+    noise_suppression: bool = False
     shop_api_token: SecretStr | None = None
