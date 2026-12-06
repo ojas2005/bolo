@@ -183,3 +183,31 @@ async def test_reply_ends_at_first_question_but_its_tools_still_run() -> None:
     assert "".join(out) == "Aur kuch?"
     assert tools.calls == [("search_catalog", {"query": "atta"})]
     assert len(seen) == 1
+
+
+def _stream_error(message: str, **extra: str) -> bytes:
+    body = {"error": {"message": message, **extra}}
+    return f"event: error\ndata: {json.dumps(body)}\n\n".encode()
+
+
+async def test_mid_stream_tool_parse_failure_is_retried() -> None:
+    # Seen live (BL-28 eval, TS-22): Groq aborts the stream with an SSE error event.
+    failed = _stream_error("Parsing failed. The model generated output that could not be parsed.",
+                           failed_generation="<bad tool call>")  # fmt: skip
+    seen: list[dict[str, Any]] = []
+    out = [t async for t in _provider([failed, _text("ok")], seen).stream("s", HISTORY, Tools())]
+    assert out == ["ok"] and len(seen) == 2
+
+
+async def test_mid_stream_error_after_speaking_or_unrelated_is_raised() -> None:
+    from groq import APIError
+
+    spoke_then_failed = _sse(_chunk({"content": "Ek second."}))[
+        : -len(b"data: [DONE]\n\n")
+    ] + _stream_error("Parsing failed.", failed_generation="x")
+    with pytest.raises(APIError):
+        async for _ in _provider([spoke_then_failed], []).stream("s", HISTORY, Tools()):
+            pass
+    with pytest.raises(APIError):
+        async for _ in _provider([_stream_error("Internal error")], []).stream("s", HISTORY):
+            pass
