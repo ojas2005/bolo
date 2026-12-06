@@ -73,8 +73,10 @@ joined in order. No forced flush is used to rescue a missing VAD endpoint.
 
 Results include each transcript, errors and per-condition summaries:
 
-- WER uses lowercase words with Unicode punctuation replaced by spaces, with no
-  transliteration or spelling aliases. **Devanagari output counts as errors**
+- WER uses lowercase words with Unicode punctuation replaced by spaces. Both sides
+  are folded so spelling choices are not errors: Hindi number words become digits
+  ("paanch sau ml" = "500 ml"), units get one spelling ("kilo" = "kg") and repeated
+  Roman letters collapse ("Taaza" = "Taza"). **Devanagari output counts as errors**
   against Romanised references. WER can exceed 100% due to insertions. Aggregate
   WER is total edits / total reference words; p50/p90 use per-clip WER.
 - Product-name accuracy is coarse lexical recall: each expected item matches if
