@@ -172,3 +172,28 @@ async def test_take_message() -> None:
     assert len(shop.messages) == 1
     out, err = await call(tools(FakeShop(down=True)), "take_message", text="Please call.")
     assert err and out["error"] == "backend_unavailable"
+
+
+@pytest.mark.parametrize(
+    ("said", "saved"),
+    [
+        ("Delivery House 12 Sector 14", "House 12 Sector 14"),  # BL-28 TS-11
+        ("House 12 Sector 14 par", "House 12 Sector 14"),
+        ("delivery address: B-204, Green Park pe.", "B-204, Green Park"),
+        ("Flat 3, Pari Chowk", "Flat 3, Pari Chowk"),  # "Pari" is not "par"
+        ("Address Tower 2, Paras Tierea", "Tower 2, Paras Tierea"),
+        ("12 Sadar Bazaar", "12 Sadar Bazaar"),
+    ],
+)
+async def test_the_address_is_saved_without_the_callers_framing(said: str, saved: str) -> None:
+    s = OrderSession("+919876543210")
+    t = OrderTools(s, FakeShop())
+    await t.run("add_item", {"product_id": 1, "qty": 1})
+    await t.run("start_read_back", {})
+    s.caller_turn()
+    await t.run("accept_read_back", {})
+    out, error = await t.run("set_fulfilment", {"mode": "delivery", "payment": "upi",
+                                                "address": said})  # fmt: skip
+    assert not error, out
+    assert s.fulfilment and s.fulfilment.address == saved
+    assert json.loads(out)["fulfilment"]["address"] == saved
