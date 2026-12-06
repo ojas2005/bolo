@@ -11,7 +11,9 @@ class LlmRefusal(Exception):
     """The model declined to answer; the pipeline should speak a fallback line."""
 
 
-MAX_TOOL_ROUNDS = 6  # a turn needing more than this is a loop, not an order
+# gpt-oss makes one call per round: "bread, butter, 6 ande, delivery B-204, cash" in one breath
+# is 3 searches + 3 adds + fulfilment = 7-8 rounds (BL-28 TS-24). Past 12 it is a loop.
+MAX_TOOL_ROUNDS = 12
 # Turns are seconds apart; httpx's 5 s default would redo the TLS handshake on most turns.
 KEEPALIVE_S = 120.0
 
