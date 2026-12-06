@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="BOLO_", env_file=".env", extra="ignore")
 
-    livekit_url: str = "ws://localhost:7880"
+    livekit_url: str | None = None
     livekit_api_key: SecretStr | None = None
     livekit_api_secret: SecretStr | None = None
     sarvam_api_key: SecretStr | None = None

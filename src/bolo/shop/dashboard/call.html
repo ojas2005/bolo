@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="description" content="Join a Bolo test call and check microphone and return audio.">
+    <title>Bolo call</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./call.css">
+    <script defer src="./vendor/livekit-client-2.26.2.umd.js"></script>
+    <script defer src="./call.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to call</a>
+    <header class="header">
+      <h1 class="brand"><span class="wordmark">Bolo</span><span class="brand-sep" aria-hidden="true">/</span><span class="brand-context">Call</span></h1>
+      <a class="quiet-link" href="./">Orders</a>
+    </header>
+    <main id="main" class="call" tabindex="-1">
+      <h2>Test a call</h2>
+      <p class="call-hint">Join the same room as the echo participant. Use headphones to hear your voice back without feedback.</p>
+      <form id="call-form">
+        <label for="room">Room name</label>
+        <div class="call-controls">
+          <input id="room" name="room" value="test" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="room-hint" autocomplete="off" spellcheck="false">
+          <button id="join" class="primary" type="submit">Join</button>
+        </div>
+        <p id="room-hint" class="call-meta">Lowercase letters, numbers and single hyphens. Up to 64 characters.</p>
+      </form>
+      <section class="call-audio" aria-label="Call audio">
+        <div class="call-state"><span>Connection</span><strong id="state" role="status">Disconnected</strong></div>
+        <label id="mic-label">Microphone level</label>
+        <div id="mic-level" class="mic-level" role="meter" aria-labelledby="mic-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="mic-fill"></span>
+        </div>
+        <p id="remote-state" class="call-meta" role="status">No remote audio</p>
+        <button id="enable-audio" type="button" hidden>Enable audio</button>
+      </section>
+      <p id="status" class="notice" role="alert" hidden></p>
+      <div id="remote-audio"></div>
+    </main>
+  </body>
+</html>
