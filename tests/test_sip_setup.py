@@ -103,9 +103,7 @@ def test_sip_caller_uses_real_mobile_number(raw: str) -> None:
 
 
 def test_hidden_or_nonmobile_caller_id_is_rejected() -> None:
-    participant = SimpleNamespace(
-        kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP, attributes={}
-    )
+    participant = SimpleNamespace(kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP, attributes={})
     with pytest.raises(ValueError, match="visible Indian mobile"):
         phone_worker.caller_phone(participant)
 
@@ -139,9 +137,7 @@ async def test_worker_routes_sip_call_through_existing_pipeline(
         wait_for_participant=AsyncMock(return_value=participant),
     )
     await phone_worker.serve_call(ctx)
-    ctx.wait_for_participant.assert_awaited_once_with(
-        kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP
-    )
+    ctx.wait_for_participant.assert_awaited_once_with(kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP)
     assert call.await_args.args[1:3] == (room, "sip-1")
     assert call.await_args.args[6] == "+919876543210"
     assert call.await_args.kwargs["phone_path"] is True

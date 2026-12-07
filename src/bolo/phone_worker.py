@@ -46,9 +46,7 @@ async def serve_call(ctx: JobContext) -> None:
     try:
         fillers = await warm_up(llm, tts)
         await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
-        participant = await ctx.wait_for_participant(
-            kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP
-        )
+        participant = await ctx.wait_for_participant(kind=rtc.ParticipantKind.PARTICIPANT_KIND_SIP)
         phone = caller_phone(participant)
         log.info("SIP caller joined room %s", ctx.room.name)
         await _call(

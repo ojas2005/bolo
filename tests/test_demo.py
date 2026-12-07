@@ -70,9 +70,7 @@ class Llm:
         yield "Theek hai. Aur kuch?"
 
 
-@pytest.mark.parametrize(
-    ("denoise", "phone_path"), [(False, False), (True, False), (False, True)]
-)
+@pytest.mark.parametrize(("denoise", "phone_path"), [(False, False), (True, False), (False, True)])
 async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise, phone_path):
     requests = []
 
@@ -117,7 +115,14 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise
     )
     with caplog.at_level("INFO"):
         await demo._call(
-            settings, object(), "caller", Llm(), Tts(), None, "9999999999", "Bolo Kirana",
+            settings,
+            object(),
+            "caller",
+            Llm(),
+            Tts(),
+            None,
+            "9999999999",
+            "Bolo Kirana",
             phone_path=phone_path,
         )
     import json
