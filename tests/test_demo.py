@@ -70,8 +70,10 @@ class Llm:
         yield "Theek hai. Aur kuch?"
 
 
-@pytest.mark.parametrize("denoise", [False, True])
-async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise):
+@pytest.mark.parametrize(
+    ("denoise", "phone_path"), [(False, False), (True, False), (False, True)]
+)
+async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise, phone_path):
     requests = []
 
     def handler(request):
@@ -96,7 +98,7 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise
 
     class Denoiser:
         def __init__(self):
-            assert denoise
+            assert denoise or phone_path
 
         def process(self, frame):
             processed.append(frame)
@@ -106,8 +108,8 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise
 
     async def frames(room, identity):
         assert identity == "caller"
-        yield b"noisy-start" if denoise else b"start"
-        yield b"noisy-end" if denoise else b"end"
+        yield b"noisy-start" if denoise or phone_path else b"start"
+        yield b"noisy-end" if denoise or phone_path else b"end"
 
     monkeypatch.setattr(demo, "caller_frames", frames)
     settings = Settings(
@@ -115,7 +117,8 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise
     )
     with caplog.at_level("INFO"):
         await demo._call(
-            settings, object(), "caller", Llm(), Tts(), None, "9999999999", "Bolo Kirana"
+            settings, object(), "caller", Llm(), Tts(), None, "9999999999", "Bolo Kirana",
+            phone_path=phone_path,
         )
     import json
 
@@ -130,7 +133,7 @@ async def test_call_uses_tools_http_sink_and_record(monkeypatch, caplog, denoise
         {"role": "assistant", "content": "Theek hai. Aur kuch?"},
     ]
     assert "caller: do packet" in caplog.text and "agent: Theek hai" in caplog.text
-    assert processed == ([b"noisy-start", b"noisy-end"] if denoise else [])
+    assert processed == ([b"noisy-start", b"noisy-end"] if denoise or phone_path else [])
 
 
 async def test_room_cancels_departed_caller_and_serves_next(monkeypatch):

@@ -7,6 +7,7 @@ A real-time voice agent that takes kirana orders in Hinglish over WebRTC and an 
 - `docs/Bolo Project Explainer.html`: the shareable explainer page (open in any browser)
 - `docs/Bolo BRD PRD System Design.docx`: BRD, PRD and system design, with diagrams
 - `docs/Bolo Story Points.xlsx`: backlog of 39 stories (137 core points, 23 stretch points)
+- `docs/SIP.md`: Indian inbound SIP setup and live-call verification for BL-29
 
 ## Live versions on claude.ai
 
