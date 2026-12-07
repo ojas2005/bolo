@@ -82,6 +82,7 @@ async def _call(
     shop_name: str,
     stt_provider: str | None = None,
     stt_mode: str | None = None,
+    phone_path: bool = False,
 ) -> None:
     assert settings.groq_api_key and settings.shop_api_token
     call_id = "demo-" + secrets.token_hex(12)
@@ -125,7 +126,7 @@ async def _call(
                 fillers=fillers,
             )
             async with aclosing(caller_frames(room, identity)) as frames:
-                if settings.noise_suppression:
+                if settings.noise_suppression or phone_path:
                     async with aclosing(_denoised_frames(frames)) as cleaned:
                         await conversation.run(cleaned)
                 else:
